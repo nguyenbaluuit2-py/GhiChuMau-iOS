@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum NoteScope: Hashable {
     case all, pinned, archived, trash, label(UUID)
@@ -70,23 +71,7 @@ struct NotesHomeView: View {
                             spacing: 12
                         ) {
                             ForEach(visible) { note in
-                                Button { selecting ? toggleSelection(note.id) : open(note) } label: {
-                                    ZStack(alignment: .topTrailing) {
-                                        NoteCardView(note: note, compact: !gridMode)
-                                        if selecting {
-                                            Image(systemName: selectedIDs.contains(note.id) ? "checkmark.circle.fill" : "circle")
-                                                .font(.title2.weight(.bold))
-                                                .foregroundStyle(selectedIDs.contains(note.id) ? Color.orange : Color.gray)
-                                                .padding(9)
-                                                .background(.white.opacity(0.90), in: Circle())
-                                                .padding(6)
-                                        }
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    if !selecting { contextMenu(for: note) }
-                                }
+                                noteTile(note)
                             }
                         }
                         .padding(14)
@@ -95,9 +80,7 @@ struct NotesHomeView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .safeAreaInset(edge: .bottom) {
-                if selecting {
-                    bulkActionBar
-                } else if scope != .trash {
+                if !selecting && scope != .trash {
                     createButtons
                 }
             }
@@ -144,43 +127,178 @@ struct NotesHomeView: View {
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "note.text")
-                .font(.system(size: 23 * factor))
-                .foregroundStyle(.orange)
-            Text("Ghi Chú Màu")
-                .font(.system(size: 24 * factor, weight: .bold, design: .rounded))
-                .lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 3)
+    // An exclusive gesture makes long-press select the card without opening it.
+    // Both normal text notes and checklists use this same card component.
+    private func noteTile(_ note: MemoNote) -> some View {
+        ZStack(alignment: .topTrailing) {
+            NoteCardView(note: note, compact: !gridMode)
             if selecting {
-                Button("Xong") { endSelection() }
-                    .font(.system(size: 15 * factor, weight: .semibold))
-            } else {
-                Button {
-                    gridMode.toggle()
-                } label: {
-                    Image(systemName: gridMode ? "list.bullet" : "square.grid.2x2")
-                        .font(.title3)
+                Image(systemName: selectedIDs.contains(note.id) ? "checkmark.circle.fill" : "circle")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(selectedIDs.contains(note.id) ? Color.orange : Color.gray)
+                    .padding(9)
+                    .background(.white.opacity(0.92), in: Circle())
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .gesture(
+            LongPressGesture(minimumDuration: 0.48)
+                .exclusively(before: TapGesture())
+                .onEnded { gesture in
+                    switch gesture {
+                    case .first(true):
+                        beginSelection(note.id)
+                    case .second:
+                        if selecting { toggleSelection(note.id) }
+                        else { open(note) }
+                    default: break
+                    }
                 }
-                if !visible.isEmpty {
-                    Button("Chọn") { selecting = true }
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(selecting ? "Chạm để chọn hoặc bỏ chọn" : "Chạm để mở; nhấn giữ để chọn nhiều ghi chú")
+        .accessibilityAction(named: Text("Chọn ghi chú")) { beginSelection(note.id) }
+    }
+
+    private var topBar: some View {
+        VStack(spacing: 0) {
+            if selecting {
+                HStack(spacing: 10) {
+                    Button { endSelection() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                    }
+                    .accessibilityLabel("Thoát chọn nhiều")
+                    Text("Đã chọn \(selectedIDs.count)")
+                        .font(.system(size: 20 * factor, weight: .bold, design: .rounded))
+                    Spacer()
+                    Button("Xong") { endSelection() }
                         .font(.system(size: 15 * factor, weight: .semibold))
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 5)
+
+                selectionActions
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 11)
+                Divider()
+            } else {
+                HStack(spacing: 10) {
+                    Image(systemName: "note.text")
+                        .font(.system(size: 23 * factor))
+                        .foregroundStyle(.orange)
+                    Text("Ghi Chú Màu")
+                        .font(.system(size: 24 * factor, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 3)
+                    Button { gridMode.toggle() } label: {
+                        Image(systemName: gridMode ? "list.bullet" : "square.grid.2x2")
+                            .font(.title3)
+                    }
+                    if !visible.isEmpty {
+                        Button("Chọn") { selecting = true }
+                            .font(.system(size: 15 * factor, weight: .semibold))
+                    }
+                    Menu {
+                        Button { showNewLabel = true } label: { Label("Thêm nhãn", systemImage: "tag") }
+                        Button { scope = .pinned } label: { Label("Đã ghim", systemImage: "pin") }
+                        Button { scope = .archived } label: { Label("Lưu trữ", systemImage: "archivebox") }
+                        Button { scope = .trash } label: { Label("Thùng rác", systemImage: "trash") }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+            }
+        }
+    }
+
+    // The action buttons appear ABOVE the note list only while multi-select is active.
+    // Each button uses a symbol instead of a long title to fit on an iPhone screen.
+    private var selectionActions: some View {
+        HStack(spacing: 0) {
+            if scope == .trash {
+                selectionButton("arrow.uturn.backward", label: "Khôi phục") {
+                    performForSelection { store.restoreMany($0) }
+                }
+                selectionButton("trash.slash", label: "Xóa vĩnh viễn", destructive: true) {
+                    showBatchEraseConfirmation = true
+                }
+            } else {
                 Menu {
-                    Button { showNewLabel = true } label: { Label("Thêm nhãn", systemImage: "tag") }
-                    Button { scope = .pinned } label: { Label("Đã ghim", systemImage: "pin") }
-                    Button { scope = .archived } label: { Label("Lưu trữ", systemImage: "archivebox") }
-                    Button { scope = .trash } label: { Label("Thùng rác", systemImage: "trash") }
+                    Button { performForSelection { store.pinMany($0, pinned: true) } } label: {
+                        Label("Ghim", systemImage: "pin.fill")
+                    }
+                    Button { performForSelection { store.pinMany($0, pinned: false) } } label: {
+                        Label("Bỏ ghim", systemImage: "pin.slash")
+                    }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.title3)
+                    selectionSymbol("pin.fill")
+                }
+                .accessibilityLabel("Ghim hoặc bỏ ghim đã chọn")
+                .disabled(selectedIDs.isEmpty)
+
+                Menu {
+                    Button { performForSelection { store.lockMany($0, locked: true) } } label: {
+                        Label("Khóa", systemImage: "lock.fill")
+                    }
+                    Button { performForSelection { store.lockMany($0, locked: false) } } label: {
+                        Label("Bỏ khóa", systemImage: "lock.open")
+                    }
+                } label: {
+                    selectionSymbol("lock.fill")
+                }
+                .accessibilityLabel("Khóa hoặc bỏ khóa đã chọn")
+                .disabled(selectedIDs.isEmpty)
+
+                Menu {
+                    Button("Không có nhãn") { performForSelection { store.labelMany($0, labelID: nil) } }
+                    ForEach(store.labels) { label in
+                        Button(label.name) { performForSelection { store.labelMany($0, labelID: label.id) } }
+                    }
+                } label: {
+                    selectionSymbol("tag.fill")
+                }
+                .accessibilityLabel("Đặt nhãn cho ghi chú đã chọn")
+                .disabled(selectedIDs.isEmpty)
+
+                selectionButton(scope == .archived ? "tray.and.arrow.up" : "archivebox", label: scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ") {
+                    performForSelection { store.archiveMany($0, archived: scope != .archived) }
+                }
+                selectionButton("trash", label: "Chuyển vào thùng rác", destructive: true) {
+                    showBatchTrashConfirmation = true
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func selectionSymbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 21, weight: .medium))
+            .foregroundStyle(selectedIDs.isEmpty ? Color.gray : Color.orange)
+            .frame(maxWidth: .infinity, minHeight: 43)
+            .contentShape(Rectangle())
+    }
+
+    private func selectionButton(_ symbol: String, label: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 21, weight: .medium))
+                .foregroundStyle(selectedIDs.isEmpty ? Color.gray : (destructive ? Color.red : Color.orange))
+                .frame(maxWidth: .infinity, minHeight: 43)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(selectedIDs.isEmpty)
     }
 
     private var listOptions: some View {
@@ -297,94 +415,6 @@ struct NotesHomeView: View {
         .background(.ultraThinMaterial)
     }
 
-    private var bulkActionBar: some View {
-        HStack(spacing: 12) {
-            Text("\(selectedIDs.count) đã chọn")
-                .font(.system(size: 14 * factor, weight: .semibold))
-            Spacer()
-            if scope == .trash {
-                Button("Khôi phục") {
-                    withAccessForSelected {
-                        store.restoreMany(selectedIDs)
-                        endSelection()
-                    }
-                }
-                .disabled(selectedIDs.isEmpty)
-                Button(role: .destructive) { showBatchEraseConfirmation = true } label: {
-                    Image(systemName: "trash.slash")
-                }
-                .disabled(selectedIDs.isEmpty)
-            } else {
-                Menu {
-                    Button { performForSelection { store.pinMany($0, pinned: true) } } label: {
-                        Label("Ghim", systemImage: "pin.fill")
-                    }
-                    Button { performForSelection { store.pinMany($0, pinned: false) } } label: {
-                        Label("Bỏ ghim", systemImage: "pin.slash")
-                    }
-                    Button { performForSelection { store.lockMany($0, locked: true) } } label: {
-                        Label("Khóa ghi chú", systemImage: "lock")
-                    }
-                    Button { performForSelection { store.lockMany($0, locked: false) } } label: {
-                        Label("Bỏ khóa", systemImage: "lock.open")
-                    }
-                    Menu("Đặt nhãn") {
-                        Button("Không có nhãn") { performForSelection { store.labelMany($0, labelID: nil) } }
-                        ForEach(store.labels) { label in
-                            Button(label.name) {
-                                performForSelection { store.labelMany($0, labelID: label.id) }
-                            }
-                        }
-                    }
-                    Button {
-                        performForSelection { store.archiveMany($0, archived: scope != .archived) }
-                    } label: {
-                        Label(scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ", systemImage: "archivebox")
-                    }
-                    Divider()
-                    Button(role: .destructive) { showBatchTrashConfirmation = true } label: {
-                        Label("Chuyển vào thùng rác", systemImage: "trash")
-                    }
-                } label: {
-                    Label("Thao tác", systemImage: "ellipsis.circle.fill")
-                }
-                .disabled(selectedIDs.isEmpty)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-        .background(.regularMaterial)
-    }
-
-    @ViewBuilder
-    private func contextMenu(for note: MemoNote) -> some View {
-        if note.deletedAt != nil {
-            Button { withAccess(for: note) { store.restore(note) } } label: {
-                Label("Khôi phục", systemImage: "arrow.uturn.backward")
-            }
-            Button(role: .destructive) {
-                withAccess(for: note) { store.deleteForever(note) }
-            } label: { Label("Xóa vĩnh viễn", systemImage: "trash") }
-        } else {
-            Button { withAccess(for: note) { store.setPinned(note, to: !note.isPinned) } } label: {
-                Label(note.isPinned ? "Bỏ ghim" : "Ghim", systemImage: "pin")
-            }
-            Button { withAccess(for: note) {
-                var changed = note
-                changed.isLocked.toggle()
-                store.upsert(changed)
-            } } label: {
-                Label(note.isLocked ? "Bỏ khóa" : "Khóa ghi chú", systemImage: note.isLocked ? "lock.open" : "lock")
-            }
-            Button { withAccess(for: note) { store.archive(note) } } label: {
-                Label(note.isArchived ? "Bỏ lưu trữ" : "Lưu trữ", systemImage: "archivebox")
-            }
-            Button(role: .destructive) {
-                withAccess(for: note) { store.moveToTrash(note) }
-            } label: { Label("Chuyển vào thùng rác", systemImage: "trash") }
-        }
-    }
-
     private func create(_ kind: NoteKind) {
         let labelID: UUID?
         if case .label(let id) = scope { labelID = id } else { labelID = nil }
@@ -395,6 +425,14 @@ struct NotesHomeView: View {
 
     private func open(_ note: MemoNote) {
         withAccess(for: note) { openedNote = note }
+    }
+
+    private func beginSelection(_ id: UUID) {
+        if !selecting {
+            withAnimation(.easeInOut(duration: 0.18)) { selecting = true }
+        }
+        selectedIDs.insert(id)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private func toggleSelection(_ id: UUID) {

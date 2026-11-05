@@ -38,12 +38,27 @@ final class NotesStore: ObservableObject {
 
     func upsert(_ draft: MemoNote) {
         var note = draft
-        // Do not save blank checklist placeholders into the database.
+        // Remove transient empty checklist placeholders before comparing the note.
+        // Merely opening/closing the editor must not update the edit timestamp.
         note.items.removeAll { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        note.modifiedAt = Date()
+        let now = Date()
         if let index = notes.firstIndex(where: { $0.id == note.id }) {
+            let saved = notes[index]
+            // The store owns both dates. A stale editor snapshot cannot overwrite them.
+            note.createdAt = saved.createdAt
+            note.modifiedAt = saved.modifiedAt
+            // Old backups may contain blank checklist rows. Ignore those during
+            // comparison, so simply opening an old checklist does not count as an edit.
+            var comparableSaved = saved
+            comparableSaved.items.removeAll { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            guard note != comparableSaved else { return }
+            note.modifiedAt = now
             notes[index] = note
         } else {
+            // Never create an empty note just by opening and leaving its editor.
+            guard note.hasMeaningfulContent else { return }
+            note.createdAt = now
+            note.modifiedAt = now
             notes.append(note)
         }
         persist()
@@ -84,16 +99,22 @@ final class NotesStore: ObservableObject {
         persist()
     }
 
-    // Batch operations write the database once and preserve the original createdAt.
+    // Batch operations write only changed notes and never alter their creation dates.
     private func updateMany(_ ids: Set<UUID>, change: (inout MemoNote) -> Void) {
         guard !ids.isEmpty else { return }
         let now = Date()
+        var didChange = false
         for index in notes.indices where ids.contains(notes[index].id) {
-            change(&notes[index])
-            notes[index].modifiedAt = now
-            scheduleReminder(for: notes[index])
+            var updated = notes[index]
+            change(&updated)
+            // Re-pinning, assigning the same label, or re-locking are no-ops.
+            guard updated != notes[index] else { continue }
+            updated.modifiedAt = now
+            notes[index] = updated
+            didChange = true
+            scheduleReminder(for: updated)
         }
-        persist()
+        if didChange { persist() }
     }
 
     func pinMany(_ ids: Set<UUID>, pinned: Bool) {
@@ -145,9 +166,12 @@ final class NotesStore: ObservableObject {
     }
 
     func deleteLabel(_ label: MemoLabel) {
+        guard labels.contains(where: { $0.id == label.id }) else { return }
         labels.removeAll { $0.id == label.id }
+        let now = Date()
         for index in notes.indices where notes[index].labelID == label.id {
             notes[index].labelID = nil
+            notes[index].modifiedAt = now
         }
         persist()
     }
