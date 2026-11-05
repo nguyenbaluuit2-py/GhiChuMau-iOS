@@ -1,3 +1,7 @@
+# Ghi Chu Mau iOS 1.4
+
+> Ban nang cap chon nhieu bang nhan giu va thoi gian sua chinh xac. Doc `CAP_NHAT_V1_4_ESIGN.md` truoc khi cai de.
+
 # Ghi Chú Màu v1.3 — iOS SwiftUI / ESign
 
 Ứng dụng ghi chú màu có tên và thiết kế riêng, lấy cảm hứng từ cách tổ chức ghi chú của WeNote, không liên kết với nhà phát triển WeNote.
@@ -28,3 +32,8 @@ Khóa từng ghi chú yêu cầu Face ID hoặc mật mã khi mở, che nội du
 Đã kiểm tra cú pháp Swift, Info.plist, thử nghiệm tìm kiếm không dấu và tương thích giải mã JSON cũ với Swift Foundation. **Chưa thể chạy Xcode thực tế trong môi trường hiện tại**. Hãy chạy workflow GitHub Actions để xác nhận biên dịch cho iPhone.
 
 Yêu cầu: iOS 17 trở lên. App SwiftUI tên `Ghi Chú Màu`, version `1.3` build `3`.
+
+
+## Bản 1.4.1
+
+Xem `CAP_NHAT_V1_4_1_ESIGN.md`: nhấn giữ để chọn nhiều, bỏ chọn cuối tự thoát, **thanh nhanh trên + thanh tổng hợp dưới**.

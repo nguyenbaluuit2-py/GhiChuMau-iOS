@@ -1,3 +1,5 @@
+> **Ban 1.4:** Xem file `CAP_NHAT_V1_4_ESIGN.md` de cap nhat tu ban truoc.
+
 # Hướng dẫn tạo IPA và ký bằng ESign — chỉ có Windows, không cần Mac
 
 ## Tình trạng và điểm quan trọng

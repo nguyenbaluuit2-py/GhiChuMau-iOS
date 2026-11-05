@@ -80,7 +80,11 @@ struct NotesHomeView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .safeAreaInset(edge: .bottom) {
-                if !selecting && scope != .trash {
+                if selecting {
+                    // Keep the v1.3 combined actions at the bottom, while v1.4
+                    // icon shortcuts remain visible above the note list.
+                    bulkActionBar
+                } else if scope != .trash {
                     createButtons
                 }
             }
@@ -301,6 +305,73 @@ struct NotesHomeView: View {
         .disabled(selectedIDs.isEmpty)
     }
 
+    // Combined actions from v1.3. This bar is intentionally shown in addition
+    // to the quick icon toolbar above the list while selecting multiple notes.
+    private var bulkActionBar: some View {
+        HStack(spacing: 12) {
+            Text("\(selectedIDs.count) đã chọn")
+                .font(.system(size: 14 * factor, weight: .semibold))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+
+            if scope == .trash {
+                Button("Khôi phục") {
+                    performForSelection { store.restoreMany($0) }
+                }
+                .disabled(selectedIDs.isEmpty)
+                Button(role: .destructive) { showBatchEraseConfirmation = true } label: {
+                    Image(systemName: "trash.slash")
+                }
+                .accessibilityLabel("Xóa vĩnh viễn")
+                .disabled(selectedIDs.isEmpty)
+            } else {
+                Menu {
+                    Button { performForSelection { store.pinMany($0, pinned: true) } } label: {
+                        Label("Ghim", systemImage: "pin.fill")
+                    }
+                    Button { performForSelection { store.pinMany($0, pinned: false) } } label: {
+                        Label("Bỏ ghim", systemImage: "pin.slash")
+                    }
+                    Button { performForSelection { store.lockMany($0, locked: true) } } label: {
+                        Label("Khóa ghi chú", systemImage: "lock.fill")
+                    }
+                    Button { performForSelection { store.lockMany($0, locked: false) } } label: {
+                        Label("Bỏ khóa", systemImage: "lock.open")
+                    }
+                    Menu("Đặt nhãn") {
+                        Button("Không có nhãn") {
+                            performForSelection { store.labelMany($0, labelID: nil) }
+                        }
+                        ForEach(store.labels) { label in
+                            Button(label.name) {
+                                performForSelection { store.labelMany($0, labelID: label.id) }
+                            }
+                        }
+                    }
+                    Button {
+                        performForSelection { store.archiveMany($0, archived: scope != .archived) }
+                    } label: {
+                        Label(scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ", systemImage: "archivebox")
+                    }
+                    Divider()
+                    Button(role: .destructive) { showBatchTrashConfirmation = true } label: {
+                        Label("Chuyển vào thùng rác", systemImage: "trash")
+                    }
+                } label: {
+                    Label("Thao tác", systemImage: "ellipsis.circle.fill")
+                        .font(.system(size: 14 * factor, weight: .semibold))
+                }
+                .disabled(selectedIDs.isEmpty)
+            }
+            // An explicit way to leave multi-select without using the top X.
+            Button("Bỏ chọn") { endSelection() }
+                .font(.system(size: 14 * factor, weight: .medium))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .background(.regularMaterial)
+    }
+
     private var listOptions: some View {
         HStack(spacing: 10) {
             Text(selecting ? "Đã chọn \(selectedIDs.count) / \(visible.count)" : "\(visible.count) ghi chú")
@@ -308,9 +379,12 @@ struct NotesHomeView: View {
                 .foregroundStyle(.secondary)
             Spacer()
             if selecting {
-                Button(selectedIDs.count == visible.count ? "Bỏ chọn" : "Chọn tất cả") {
-                    if selectedIDs.count == visible.count { selectedIDs.removeAll() }
-                    else { selectedIDs = Set(visible.map(\.id)) }
+                Button(!selectedIDs.isEmpty && selectedIDs.count == visible.count ? "Bỏ chọn" : "Chọn tất cả") {
+                    if !selectedIDs.isEmpty && selectedIDs.count == visible.count {
+                        endSelection()
+                    } else {
+                        selectedIDs = Set(visible.map(\.id))
+                    }
                 }
                 .font(.system(size: 13 * factor))
             } else {
@@ -436,8 +510,14 @@ struct NotesHomeView: View {
     }
 
     private func toggleSelection(_ id: UUID) {
-        if selectedIDs.contains(id) { selectedIDs.remove(id) }
-        else { selectedIDs.insert(id) }
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+            // Tapping the last checked note again leaves multi-select mode.
+            // Works the same way for regular notes and checklists.
+            if selectedIDs.isEmpty { endSelection() }
+        } else {
+            selectedIDs.insert(id)
+        }
     }
 
     private func endSelection() {
