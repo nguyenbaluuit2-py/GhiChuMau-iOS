@@ -1,0 +1,318 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		000000000000000000000010 /* GhiChuMauApp.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000001 /* GhiChuMauApp.swift */;
+		};
+		000000000000000000000011 /* Models.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000002 /* Models.swift */;
+		};
+		000000000000000000000012 /* NotesStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000003 /* NotesStore.swift */;
+		};
+		000000000000000000000013 /* ContentView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000004 /* ContentView.swift */;
+		};
+		000000000000000000000014 /* NotesHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000005 /* NotesHomeView.swift */;
+		};
+		000000000000000000000015 /* NoteCardView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000006 /* NoteCardView.swift */;
+		};
+		000000000000000000000016 /* NoteEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000007 /* NoteEditorView.swift */;
+		};
+		000000000000000000000017 /* NotesCalendarView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000008 /* NotesCalendarView.swift */;
+		};
+		000000000000000000000018 /* SettingsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000009 /* SettingsView.swift */;
+		};
+		000000000000000000000019 /* Assets.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000000A /* Assets.xcassets */;
+		};
+		000000000000000000000001 /* GhiChuMauApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GhiChuMauApp.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000002 /* Models.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Models.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 /* NotesStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NotesStore.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000004 /* ContentView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ContentView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000005 /* NotesHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NotesHomeView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000006 /* NoteCardView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NoteCardView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000007 /* NoteEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NoteEditorView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000008 /* NotesCalendarView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NotesCalendarView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000009 /* SettingsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SettingsView.swift;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000A /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000B /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000D /* GhiChuMau.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = GhiChuMau.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		00000000000000000000001C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000001A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000010 /* GhiChuMauApp.swift in Sources */,
+				000000000000000000000011 /* Models.swift in Sources */,
+				000000000000000000000012 /* NotesStore.swift in Sources */,
+				000000000000000000000013 /* ContentView.swift in Sources */,
+				000000000000000000000014 /* NotesHomeView.swift in Sources */,
+				000000000000000000000015 /* NoteCardView.swift in Sources */,
+				000000000000000000000016 /* NoteEditorView.swift in Sources */,
+				000000000000000000000017 /* NotesCalendarView.swift in Sources */,
+				000000000000000000000018 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000001B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000019 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000000C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000D /* GhiChuMau.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000F /* GhiChuMau */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000001 /* GhiChuMauApp.swift */,
+				000000000000000000000002 /* Models.swift */,
+				000000000000000000000003 /* NotesStore.swift */,
+				000000000000000000000004 /* ContentView.swift */,
+				000000000000000000000005 /* NotesHomeView.swift */,
+				000000000000000000000006 /* NoteCardView.swift */,
+				000000000000000000000007 /* NoteEditorView.swift */,
+				000000000000000000000008 /* NotesCalendarView.swift */,
+				000000000000000000000009 /* SettingsView.swift */,
+				00000000000000000000000A /* Assets.xcassets */,
+				00000000000000000000000B /* Info.plist */,
+			);
+			path = GhiChuMau;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000E /* Main Group */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000F /* GhiChuMau */,
+				00000000000000000000000C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		00000000000000000000001E /* GhiChuMau */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000020 /* Build configuration list for PBXNativeTarget "GhiChuMau" */;
+			buildPhases = (
+				00000000000000000000001A /* Sources */,
+				00000000000000000000001C /* Frameworks */,
+				00000000000000000000001B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GhiChuMau;
+			productName = GhiChuMau;
+			productReference = 00000000000000000000000D /* GhiChuMau.app */;
+			productType = "com.apple.product-type.application";
+		};
+		00000000000000000000001D /* Project */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					00000000000000000000001E = { CreatedOnToolsVersion = 15.0; };
+				};
+			};
+			buildConfigurationList = 00000000000000000000001F /* Build configuration list for PBXProject "GhiChuMau" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = vi;
+			hasScannedForEncodings = 0;
+			knownRegions = (vi, en, Base);
+			mainGroup = 00000000000000000000000E;
+			productRefGroup = 00000000000000000000000C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (00000000000000000000001E /* GhiChuMau */);
+		};
+		000000000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		000000000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		000000000000000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GhiChuMau/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.GhiChuMau;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		000000000000000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GhiChuMau/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.GhiChuMau;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		00000000000000000000001F /* Build configuration list for PBXProject "GhiChuMau" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000021 /* Debug */,
+				000000000000000000000022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000020 /* Build configuration list for PBXNativeTarget "GhiChuMau" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000023 /* Debug */,
+				000000000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 00000000000000000000001D /* Project */;
+}

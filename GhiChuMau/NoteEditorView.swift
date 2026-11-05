@@ -1,0 +1,270 @@
+import SwiftUI
+import PhotosUI
+
+struct NoteEditorView: View {
+    @EnvironmentObject private var store: NotesStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: MemoNote
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var skipSaveOnExit = false
+    @State private var showPermanentDelete = false
+
+    init(note: MemoNote) {
+        _draft = State(initialValue: note)
+    }
+
+    private var isInTrash: Bool { draft.deletedAt != nil }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    TextField("Tiêu đề", text: $draft.title)
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .textInputAutocapitalization(.sentences)
+                        .disabled(isInTrash)
+
+                    if draft.kind == .text {
+                        TextEditor(text: $draft.body)
+                            .font(.system(size: 17))
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: 230)
+                            .disabled(isInTrash)
+                    } else {
+                        checklistEditor
+                    }
+
+                    if !draft.photoNames.isEmpty {
+                        photosGrid
+                    }
+
+                    if let date = draft.reminderAt {
+                        Label("Nhắc lúc \(date.formatted(date: .abbreviated, time: .shortened))", systemImage: "alarm")
+                            .font(.subheadline)
+                            .foregroundStyle(.black.opacity(0.65))
+                    }
+
+                    Text("Sửa lần cuối: \(draft.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(.black.opacity(0.48))
+                }
+                .padding(20)
+            }
+            .background(draft.color.background.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
+                editorTools
+            }
+            .navigationTitle(isInTrash ? "Thùng rác" : "Chỉnh sửa ghi chú")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if isInTrash {
+                        Button("Khôi phục") {
+                            skipSaveOnExit = true
+                            store.restore(draft)
+                            dismiss()
+                        }
+                    } else {
+                        Menu {
+                            Button {
+                                draft.isPinned.toggle()
+                            } label: {
+                                Label(draft.isPinned ? "Bỏ ghim" : "Ghim ghi chú", systemImage: "pin")
+                            }
+                            Button {
+                                draft.isArchived.toggle()
+                                dismiss()
+                            } label: {
+                                Label(draft.isArchived ? "Bỏ lưu trữ" : "Lưu trữ", systemImage: "archivebox")
+                            }
+                            ShareLink(item: shareText) {
+                                Label("Chia sẻ văn bản", systemImage: "square.and.arrow.up")
+                            }
+                            Divider()
+                            Button(role: .destructive) {
+                                skipSaveOnExit = true
+                                store.moveToTrash(draft)
+                                dismiss()
+                            } label: {
+                                Label("Chuyển vào thùng rác", systemImage: "trash")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if isInTrash {
+                        Button("Xóa hẳn", role: .destructive) { showPermanentDelete = true }
+                    } else {
+                        Button("Xong") { dismiss() }
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
+            .confirmationDialog("Xóa vĩnh viễn ghi chú?", isPresented: $showPermanentDelete) {
+                Button("Xóa vĩnh viễn", role: .destructive) {
+                    skipSaveOnExit = true
+                    store.deleteForever(draft)
+                    dismiss()
+                }
+            } message: {
+                Text("Thao tác này không thể hoàn tác.")
+            }
+            .onChange(of: draft) { _, newValue in
+                if !skipSaveOnExit && !isInTrash { store.upsert(newValue) }
+            }
+            .onDisappear {
+                if !skipSaveOnExit && !isInTrash { store.upsert(draft) }
+            }
+            .onChange(of: selectedPhoto) { _, newPhoto in
+                guard let newPhoto else { return }
+                Task {
+                    if let data = try? await newPhoto.loadTransferable(type: Data.self),
+                       let filename = store.addPhoto(data) {
+                        draft.photoNames.append(filename)
+                    }
+                    selectedPhoto = nil
+                }
+            }
+        }
+    }
+
+    private var shareText: String {
+        if draft.kind == .text { return draft.title + "\n\n" + draft.body }
+        return draft.title + "\n\n" + draft.items.map {
+            ($0.isDone ? "[x] " : "[ ] ") + $0.text
+        }.joined(separator: "\n")
+    }
+
+    private var checklistEditor: some View {
+        VStack(spacing: 13) {
+            ForEach($draft.items) { $item in
+                HStack(alignment: .center, spacing: 10) {
+                    Button { item.isDone.toggle() } label: {
+                        Image(systemName: item.isDone ? "checkmark.square.fill" : "square")
+                            .font(.title2)
+                    }
+                    .buttonStyle(.plain)
+                    TextField("Việc cần làm", text: $item.text, axis: .vertical)
+                        .strikethrough(item.isDone)
+                        .foregroundStyle(item.isDone ? .secondary : .primary)
+                    Button {
+                        draft.items.removeAll { $0.id == item.id }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button {
+                draft.items.append(ChecklistItem())
+            } label: {
+                Label("Thêm mục", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.top, 4)
+        }
+        .disabled(isInTrash)
+    }
+
+    private var photosGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            ForEach(draft.photoNames, id: \.self) { name in
+                if let image = store.image(for: name) {
+                    ZStack(alignment: .topTrailing) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(height: 145)
+                            .frame(maxWidth: .infinity)
+                            .clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        if !isInTrash {
+                            Button {
+                                draft.photoNames.removeAll { $0 == name }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(.white)
+                                    .shadow(radius: 2)
+                            }
+                            .padding(6)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var editorTools: some View {
+        VStack(spacing: 9) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(NoteColor.allCases) { color in
+                        Button { draft.color = color } label: {
+                            Circle()
+                                .fill(color.background)
+                                .frame(width: 32, height: 32)
+                                .overlay(Circle().strokeBorder(.black.opacity(0.13)))
+                                .overlay {
+                                    if draft.color == color {
+                                        Image(systemName: "checkmark")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(.black)
+                                    }
+                                }
+                        }
+                        .accessibilityLabel("Màu \(color.title)")
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            HStack(spacing: 18) {
+                Menu {
+                    Button("Không có nhãn") { draft.labelID = nil }
+                    ForEach(store.labels) { label in
+                        Button(label.name) { draft.labelID = label.id }
+                    }
+                } label: {
+                    Label(labelTitle, systemImage: "tag")
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if draft.reminderAt == nil {
+                    Button {
+                        draft.reminderAt = Date().addingTimeInterval(3600)
+                    } label: {
+                        Image(systemName: "alarm").font(.title3)
+                    }
+                    .accessibilityLabel("Thêm nhắc nhở")
+                } else {
+                    Menu {
+                        DatePicker("Thời gian", selection: Binding(
+                            get: { draft.reminderAt ?? Date().addingTimeInterval(3600) },
+                            set: { draft.reminderAt = $0 }
+                        ), in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                        Button("Bỏ nhắc nhở", role: .destructive) { draft.reminderAt = nil }
+                    } label: {
+                        Image(systemName: "alarm.fill").font(.title3)
+                    }
+                }
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    Image(systemName: "photo.on.rectangle").font(.title3)
+                }
+                .accessibilityLabel("Thêm ảnh")
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 7)
+        }
+        .padding(.top, 10)
+        .background(.regularMaterial)
+        .disabled(isInTrash)
+    }
+
+    private var labelTitle: String {
+        guard let id = draft.labelID else { return "Nhãn" }
+        return store.labels.first(where: { $0.id == id })?.name ?? "Nhãn"
+    }
+}
