@@ -30,13 +30,15 @@ final class NotesStore: ObservableObject {
         note.kind = kind
         note.labelID = labelID
         if kind == .checklist { note.items = [ChecklistItem()] }
-        notes.insert(note, at: 0)
-        persist()
+        // Keep an empty note as an in-memory draft until it has real content.
+        // Otherwise tapping + and closing the editor leaves empty cards on the home screen.
         return note
     }
 
     func upsert(_ draft: MemoNote) {
         var note = draft
+        // Do not save blank checklist placeholders into the database.
+        note.items.removeAll { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         note.modifiedAt = Date()
         if let index = notes.firstIndex(where: { $0.id == note.id }) {
             notes[index] = note

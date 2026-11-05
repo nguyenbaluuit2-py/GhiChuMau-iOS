@@ -1,0 +1,21 @@
+GHI CHU MAU - SUA LOI XCODE EXIT CODE 65
+
+Loi duoc tim thay tren GitHub Actions:
+GhiChuMau/NotesCalendarView.swift:43:40
+error: type 'Text.Case?' has no member 'capitalized'
+
+Da sua:
+- Doi Text(displayMonth.formatted(.dateTime.month(.wide).year())) thanh
+  Text(displayMonth.formatted(.dateTime.month(.wide).year()).capitalized)
+- Xoa .textCase(.capitalized) (SwiftUI khong ho tro).
+
+HUONG DAN:
+1. Trong GitHub Desktop chon Repository > Show in Explorer.
+2. Mo thu muc GhiChuMau ben trong repository.
+3. Chep NotesCalendarView_fixed.swift vao thu muc do va doi ten thanh NotesCalendarView.swift, ghi de file cu.
+4. Ve GitHub Desktop > Commit to main > Push origin.
+5. Truy cap GitHub > Actions > Ghi Chu Mau - Xuat IPA cho ESign > Run workflow (KHONG chon Re-run jobs tren lan chay cu).
+6. Neu thanh cong, tai Artifact GhiChuMau-unsigned-ESign-IPA.
+
+Ghi chu: Khong can gui p12 hay mobileprovision; ESign se ky tai iPhone.
+Chua the test build that bang Xcode trong moi truong hien tai.

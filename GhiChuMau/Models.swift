@@ -58,13 +58,23 @@ struct MemoNote: Identifiable, Codable, Equatable {
     var items: [ChecklistItem] = []
     var photoNames: [String] = []
 
+    // A new note is only kept when the user actually enters content or adds an attachment/reminder.
+    // Color and label alone are not considered content.
+    var hasMeaningfulContent: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        items.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ||
+        !photoNames.isEmpty || reminderAt != nil
+    }
+
     var searchText: String {
         ([title, body] + items.map(\.text)).joined(separator: " ")
     }
 
     var preview: String {
         if kind == .text { return body }
-        return items.prefix(5).map { ($0.isDone ? "✓ " : "□ ") + $0.text }
+        return items.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .prefix(5).map { ($0.isDone ? "✓ " : "□ ") + $0.text }
             .joined(separator: "\n")
     }
 }

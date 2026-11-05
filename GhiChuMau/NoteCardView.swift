@@ -47,9 +47,9 @@ struct NoteCardView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: compact ? 105 : 155)
-        .background(note.color.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.black.opacity(0.045)))
+        .frame(minHeight: compact ? 98 : 132)
+        .background(note.color.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.045)))
         .shadow(color: .black.opacity(0.045), radius: 3, y: 2)
     }
 }

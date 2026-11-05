@@ -4,12 +4,15 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var store: NotesStore
     @AppStorage("appLockEnabled") private var appLockEnabled = false
+    @AppStorage("notesGridMode") private var gridMode = true
     @State private var backupURL: URL?
     @State private var importing = false
     @State private var showRestoreWarning = false
     @State private var statusMessage: String?
     @State private var showingStatus = false
     @State private var labelToDelete: MemoLabel?
+    @State private var showingNewLabel = false
+    @State private var newLabelName = ""
 
     var body: some View {
         NavigationStack {
@@ -49,7 +52,29 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
+                Section("Giao diện") {
+                    Toggle(isOn: $gridMode) {
+                        Label("Hiển thị ghi chú dạng lưới", systemImage: "square.grid.2x2")
+                    }
+                    Text("Tắt để xem ghi chú dạng danh sách. Lựa chọn sẽ được ghi nhớ.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Quản lý nhãn") {
+                    Button { showingNewLabel = true } label: {
+                        Label("Thêm nhãn mới", systemImage: "plus.circle")
+                    }
+                    .alert("Thêm nhãn mới", isPresented: $showingNewLabel) {
+                        TextField("Tên nhãn", text: $newLabelName)
+                        Button("Hủy", role: .cancel) { newLabelName = "" }
+                        Button("Thêm") {
+                            store.addLabel(newLabelName)
+                            newLabelName = ""
+                        }
+                    } message: {
+                        Text("Nhãn mới sẽ xuất hiện ở trang ghi chú.")
+                    }
                     ForEach(store.labels) { label in
                         HStack {
                             Circle().fill(label.color.background)
@@ -69,7 +94,7 @@ struct SettingsView: View {
 
                 Section("Thông tin") {
                     LabeledContent("Ghi chú", value: "\(store.notes.filter { $0.deletedAt == nil }.count)")
-                    LabeledContent("Phiên bản", value: "1.0")
+                    LabeledContent("Phiên bản", value: "1.1")
                     Text("Ghi Chú Màu là ứng dụng độc lập lấy cảm hứng từ cách tổ chức ghi chú màu. Không liên kết với WeNote.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

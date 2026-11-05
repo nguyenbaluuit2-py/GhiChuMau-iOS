@@ -8,9 +8,11 @@ struct NoteEditorView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var skipSaveOnExit = false
     @State private var showPermanentDelete = false
+    @State private var isNewDraft: Bool
 
-    init(note: MemoNote) {
+    init(note: MemoNote, isNew: Bool = false) {
         _draft = State(initialValue: note)
+        _isNewDraft = State(initialValue: isNew)
     }
 
     private var isInTrash: Bool { draft.deletedAt != nil }
@@ -25,11 +27,20 @@ struct NoteEditorView: View {
                         .disabled(isInTrash)
 
                     if draft.kind == .text {
-                        TextEditor(text: $draft.body)
-                            .font(.system(size: 17))
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 230)
-                            .disabled(isInTrash)
+                        ZStack(alignment: .topLeading) {
+                            if draft.body.isEmpty {
+                                Text("Viết nội dung ghi chú...")
+                                    .foregroundStyle(.black.opacity(0.38))
+                                    .padding(.top, 8)
+                                    .padding(.leading, 5)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $draft.body)
+                                .font(.system(size: 17))
+                                .scrollContentBackground(.hidden)
+                                .frame(minHeight: 230)
+                                .disabled(isInTrash)
+                        }
                     } else {
                         checklistEditor
                     }
@@ -44,13 +55,20 @@ struct NoteEditorView: View {
                             .foregroundStyle(.black.opacity(0.65))
                     }
 
-                    Text("Sửa lần cuối: \(draft.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption)
-                        .foregroundStyle(.black.opacity(0.48))
+                    if isNewDraft && !draft.hasMeaningfulContent {
+                        Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.black.opacity(0.5))
+                    } else {
+                        Text("Tự động lưu · \((store.find(draft.id)?.modifiedAt ?? draft.modifiedAt).formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption)
+                            .foregroundStyle(.black.opacity(0.48))
+                    }
                 }
                 .padding(20)
             }
             .background(draft.color.background.ignoresSafeArea())
+            .tint(.orange)
             .safeAreaInset(edge: .bottom) {
                 editorTools
             }
@@ -112,10 +130,21 @@ struct NoteEditorView: View {
                 Text("Thao tác này không thể hoàn tác.")
             }
             .onChange(of: draft) { _, newValue in
-                if !skipSaveOnExit && !isInTrash { store.upsert(newValue) }
+                guard !skipSaveOnExit && !isInTrash else { return }
+                // Existing notes still save normally even if the user clears their content.
+                if !isNewDraft || newValue.hasMeaningfulContent {
+                    store.upsert(newValue)
+                }
             }
             .onDisappear {
-                if !skipSaveOnExit && !isInTrash { store.upsert(draft) }
+                guard !skipSaveOnExit && !isInTrash else { return }
+                if isNewDraft && !draft.hasMeaningfulContent {
+                    // The user typed something then erased it, or added empty checklist rows.
+                    // Only the newly created draft is discarded, never an older saved note.
+                    if let saved = store.find(draft.id) { store.deleteForever(saved) }
+                } else {
+                    store.upsert(draft)
+                }
             }
             .onChange(of: selectedPhoto) { _, newPhoto in
                 guard let newPhoto else { return }
@@ -138,7 +167,24 @@ struct NoteEditorView: View {
     }
 
     private var checklistEditor: some View {
-        VStack(spacing: 13) {
+        VStack(alignment: .leading, spacing: 13) {
+            let filled = draft.items.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            let done = filled.filter(\.isDone).count
+            if !filled.isEmpty {
+                HStack {
+                    Label("Đã xong \(done)/\(filled.count)", systemImage: "checklist")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.black.opacity(0.55))
+                    Spacer()
+                    if done > 0 && !isInTrash {
+                        Button("Xóa mục đã xong") {
+                            draft.items.removeAll { $0.isDone }
+                        }
+                        .font(.caption)
+                    }
+                }
+                .padding(.bottom, 3)
+            }
             ForEach($draft.items) { $item in
                 HStack(alignment: .center, spacing: 10) {
                     Button { item.isDone.toggle() } label: {

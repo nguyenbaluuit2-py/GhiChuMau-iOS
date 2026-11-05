@@ -62,6 +62,16 @@ struct NotesCalendarView: View {
                     .padding(14)
                     .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
 
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(.orange)
+                            .frame(width: 6, height: 6)
+                        Text("Dấu chấm: ngày có ghi chú hoặc nhắc nhở")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.leading, 5)
+
                     HStack {
                         Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month()))
                             .font(.title3.bold())
@@ -118,7 +128,7 @@ struct NotesCalendarView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 48)
-            .background(selected ? Color.blue : (today ? Color.blue.opacity(0.10) : .clear), in: RoundedRectangle(cornerRadius: 11))
+            .background(selected ? Color.orange : (today ? Color.orange.opacity(0.10) : .clear), in: RoundedRectangle(cornerRadius: 11))
         }
         .buttonStyle(.plain)
     }

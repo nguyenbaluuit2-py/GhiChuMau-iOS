@@ -9,7 +9,8 @@ struct NotesHomeView: View {
     @State private var scope: NoteScope = .all
     @State private var query = ""
     @State private var openedNote: MemoNote?
-    @State private var gridMode = true
+    @AppStorage("notesGridMode") private var gridMode = true
+    @AppStorage("notesSortOrder") private var sortOrder = "modified"
     @State private var showNewLabel = false
     @State private var newLabelName = ""
 
@@ -25,9 +26,16 @@ struct NotesHomeView: View {
             }
             return inScope && (query.isEmpty || note.searchText.localizedCaseInsensitiveContains(query))
         }
-        .sorted {
-            if $0.isPinned != $1.isPinned && scope != .trash { return $0.isPinned }
-            return $0.modifiedAt > $1.modifiedAt
+        .sorted { first, second in
+            if first.isPinned != second.isPinned && scope != .trash { return first.isPinned }
+            switch sortOrder {
+            case "created":
+                return first.createdAt > second.createdAt
+            case "title":
+                return first.title.localizedStandardCompare(second.title) == .orderedAscending
+            default:
+                return first.modifiedAt > second.modifiedAt
+            }
         }
     }
 
@@ -37,6 +45,7 @@ struct NotesHomeView: View {
                 topBar
                 searchField
                 labelTabs
+                listOptions
 
                 if visible.isEmpty {
                     ContentUnavailableView(
@@ -78,7 +87,7 @@ struct NotesHomeView: View {
                             .font(.system(size: 23, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 60, height: 60)
-                            .background(.blue, in: Circle())
+                            .background(.orange, in: Circle())
                             .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
                     }
                     .padding(.trailing, 22)
@@ -87,7 +96,7 @@ struct NotesHomeView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $openedNote) { note in
-                NoteEditorView(note: note)
+                NoteEditorView(note: note, isNew: store.find(note.id) == nil)
                     .environmentObject(store)
             }
             .alert("Thêm nhãn mới", isPresented: $showNewLabel) {
@@ -138,6 +147,38 @@ struct NotesHomeView: View {
         .padding(.bottom, 12)
     }
 
+    private var listOptions: some View {
+        HStack(spacing: 10) {
+            Text("\(visible.count) ghi chú")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Menu {
+                Button {
+                    sortOrder = "modified"
+                } label: {
+                    Label("Mới chỉnh sửa", systemImage: sortOrder == "modified" ? "checkmark.circle.fill" : "clock")
+                }
+                Button {
+                    sortOrder = "created"
+                } label: {
+                    Label("Mới tạo", systemImage: sortOrder == "created" ? "checkmark.circle.fill" : "calendar")
+                }
+                Button {
+                    sortOrder = "title"
+                } label: {
+                    Label("Tên A–Z", systemImage: sortOrder == "title" ? "checkmark.circle.fill" : "textformat.abc")
+                }
+            } label: {
+                Label("Sắp xếp", systemImage: "arrow.up.arrow.down")
+                    .font(.subheadline.weight(.medium))
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 1)
+        .padding(.bottom, 7)
+    }
+
     private var searchField: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass")
@@ -184,7 +225,7 @@ struct NotesHomeView: View {
                 .foregroundStyle(selected ? .white : Color.primary)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
-                .background(selected ? Color.blue : (color ?? Color(uiColor: .secondarySystemGroupedBackground)), in: Capsule())
+                .background(selected ? Color.orange : (color ?? Color(uiColor: .secondarySystemGroupedBackground)), in: Capsule())
         }
         .buttonStyle(.plain)
     }

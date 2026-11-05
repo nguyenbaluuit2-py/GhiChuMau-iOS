@@ -28,3 +28,6 @@ Bộ project có sẵn `.github/workflows/build-ipa.yml`. GitHub Actions có th�
 Đã kiểm tra cú pháp nguồn Swift bằng trình phân tích cú pháp Swift, định dạng Info.plist và cấu trúc dự án trên môi trường không có Xcode. **Chưa thể kiểm tra liên kết framework iOS hay chạy ứng dụng trên thiết bị**, vì cần Xcode/macOS hoặc workflow GitHub Actions có quyền chạy trong repo của bạn.
 
 Dữ liệu được lưu trong vùng riêng của ứng dụng. Khóa sinh trắc học là lớp khóa giao diện, không phải mã hóa đầu-cuối. Trước khi dùng chính thức, hãy kiểm thử và sao lưu dữ liệu.
+
+## Nâng cấp 1.1
+Xem `CAP_NHAT_V1_1_ESIGN.md` để cập nhật từ phiên bản đã cài, giữ Bundle ID và sao lưu dữ liệu trước khi ký lại.
