@@ -4,52 +4,79 @@ struct NoteCardView: View {
     let note: MemoNote
     var compact: Bool = false
 
+    @AppStorage("uiTextScale") private var uiTextScale = 1.0
+    @AppStorage("noteTextSize") private var noteTextSize = 17.0
+    @AppStorage("noteFontChoice") private var noteFontChoice = NoteFontChoice.system.rawValue
+
+    private var typeface: NoteFontChoice { NoteFontChoice(rawValue: noteFontChoice) ?? .system }
+    private var sizeScale: CGFloat { CGFloat(uiTextScale) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 5) {
-                Text(note.title.isEmpty ? (note.kind == .checklist ? "Danh sách" : "Ghi chú") : note.title)
-                    .font(.system(size: compact ? 17 : 16, weight: .bold))
+            HStack(alignment: .top, spacing: 7) {
+                if note.isLocked {
+                    Image(systemName: "lock.fill")
+                        .foregroundStyle(.black.opacity(0.62))
+                }
+                Text(note.isLocked ? "Ghi chú đã khóa" :
+                     (note.title.isEmpty ? (note.kind == .checklist ? "Danh sách" : "Ghi chú") : note.title))
+                    .font(typeface.font(size: (compact ? 18 : 16) * sizeScale, bold: true))
                     .foregroundStyle(.black.opacity(0.84))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if note.isPinned {
                     Image(systemName: "pin.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.black.opacity(0.57))
+                        .font(.system(size: 12 * sizeScale))
+                        .foregroundStyle(.black.opacity(0.55))
                         .rotationEffect(.degrees(30))
                 }
             }
-            if !note.preview.isEmpty {
-                Text(note.preview)
-                    .font(.system(size: 14))
-                    .foregroundStyle(.black.opacity(0.7))
-                    .lineLimit(compact ? 5 : 7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if !note.photoNames.isEmpty {
-                Label("\(note.photoNames.count) ảnh", systemImage: "photo")
-                    .font(.caption)
+
+            if note.isLocked {
+                Text("Yêu cầu Face ID hoặc mật mã để xem")
+                    .font(.system(size: 13 * sizeScale))
                     .foregroundStyle(.black.opacity(0.6))
+                    .lineLimit(2)
+            } else {
+                if !note.preview.isEmpty {
+                    Text(note.preview)
+                        .font(typeface.font(size: CGFloat(noteTextSize) * 0.83 * sizeScale))
+                        .foregroundStyle(.black.opacity(0.72))
+                        .lineLimit(compact ? 5 : 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !note.photoNames.isEmpty {
+                    Label("\(note.photoNames.count) ảnh", systemImage: "photo")
+                        .font(.system(size: 12 * sizeScale))
+                        .foregroundStyle(.black.opacity(0.60))
+                }
             }
             Spacer(minLength: 0)
-            HStack(spacing: 3) {
-                if note.kind == .checklist {
-                    Image(systemName: "checklist")
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 4) {
+                    if note.kind == .checklist { Image(systemName: "checklist") }
+                    if note.reminderAt != nil { Image(systemName: "alarm") }
+                    Image(systemName: "calendar.badge.plus")
+                    Text("Tạo: \(NoteDateText.dateTime(note.createdAt))")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                 }
-                if note.reminderAt != nil {
-                    Image(systemName: "alarm")
+                HStack(spacing: 4) {
+                    Image(systemName: "clock.arrow.circlepath")
+                    Text("Sửa: \(NoteDateText.dateTime(note.modifiedAt))")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                 }
-                Spacer(minLength: 0)
-                Text(note.modifiedAt, format: .dateTime.day().month())
             }
-            .font(.caption2)
-            .foregroundStyle(.black.opacity(0.5))
+            .font(.system(size: 11.5 * sizeScale))
+            .foregroundStyle(.black.opacity(0.54))
         }
-        .padding(14)
+        .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: compact ? 98 : 132)
+        .frame(minHeight: compact ? 114 : 160)
         .background(note.color.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.045)))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.055)))
         .shadow(color: .black.opacity(0.045), radius: 3, y: 2)
     }
 }

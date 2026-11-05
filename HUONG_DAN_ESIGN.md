@@ -2,6 +2,8 @@
 
 ## Tình trạng và điểm quan trọng
 
+> Đang nâng cấp từ 1.0–1.2? Đọc `CAP_NHAT_V1_3_ESIGN.md` trước và sao lưu JSON trên iPhone.
+
 - Đây là dự án mã nguồn **SwiftUI iOS 17+**, chưa phải IPA đã biên dịch.
 - Bạn đang có ESign và một cặp chứng chỉ riêng `.p12` + `.mobileprovision`. **Không gửi chứng chỉ, mật khẩu hoặc UDID cho bất kỳ ai**; không đưa chứng chỉ vào repository GitHub.
 - GitHub Actions dùng máy Mac của GitHub để biên dịch ra **IPA chưa ký**. Bạn tải IPA về iPhone, rồi tự ký bằng ESign.
@@ -40,7 +42,7 @@
 - **Luôn giữ cùng Bundle ID và cùng Team ký** khi ký cập nhật. Đổi định danh có thể khiến iPhone coi đó là ứng dụng khác, làm dữ liệu ghi chú cũ không hiển thị ở bản mới.
 - Nên xuất bản sao lưu trong ứng dụng trước khi cài lại/đổi chứng chỉ. **Đừng xóa app** khi chưa có bản sao lưu.
 - Khả năng cài được phụ thuộc hạn chứng chỉ, thiết bị có nằm trong provisioning profile (nếu cần), Bundle ID và các entitlement hợp lệ. Có `.p12` + `.mobileprovision` không tự động bảo đảm ký được mọi ứng dụng.
-- App bản 1.0 chưa có đồng bộ iCloud. Không dùng làm nơi lưu duy nhất của ghi chú quan trọng trước khi thử nghiệm kỹ trên thiết bị thật.
+- App bản 1.3 chưa có đồng bộ iCloud. Không dùng làm nơi lưu duy nhất của ghi chú quan trọng trước khi thử nghiệm kỹ trên thiết bị thật.
 - Workflow chỉ sử dụng source và máy Mac của GitHub; nó **không** cần, không nhận, không lưu chứng chỉ của bạn.
 
 ## Tài liệu

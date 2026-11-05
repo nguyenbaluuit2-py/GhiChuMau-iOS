@@ -5,6 +5,9 @@ struct NotesCalendarView: View {
     @State private var displayMonth = Date()
     @State private var selectedDate = Date()
     @State private var openedNote: MemoNote?
+    @State private var showAuthError = false
+    @AppStorage("uiTextScale") private var uiTextScale = 1.0
+    private var factor: CGFloat { CGFloat(uiTextScale) }
 
     private let calendar = Calendar.current
     private let weekDays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
@@ -39,7 +42,7 @@ struct NotesCalendarView: View {
                         }
                         Spacer()
                         Text(displayMonth.formatted(.dateTime.month(.wide).year()).capitalized)
-                            .font(.title3.bold())
+                            .font(.system(size: 19 * factor, weight: .bold))
                         Spacer()
                         Button { changeMonth(1) } label: {
                             Image(systemName: "chevron.right").frame(width: 38, height: 38)
@@ -49,7 +52,7 @@ struct NotesCalendarView: View {
 
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 9) {
                         ForEach(weekDays, id: \.self) { day in
-                            Text(day).font(.caption.bold()).foregroundStyle(.secondary)
+                            Text(day).font(.system(size: 12 * factor, weight: .bold)).foregroundStyle(.secondary)
                         }
                         ForEach(monthDays.indices, id: \.self) { index in
                             if let date = monthDays[index] {
@@ -67,14 +70,14 @@ struct NotesCalendarView: View {
                             .fill(.orange)
                             .frame(width: 6, height: 6)
                         Text("Dấu chấm: ngày có ghi chú hoặc nhắc nhở")
-                            .font(.caption)
+                            .font(.system(size: 12 * factor))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.leading, 5)
 
                     HStack {
                         Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month()))
-                            .font(.title3.bold())
+                            .font(.system(size: 19 * factor, weight: .bold))
                         Spacer()
                         Button("Hôm nay") {
                             selectedDate = Date()
@@ -91,7 +94,7 @@ struct NotesCalendarView: View {
                     } else {
                         LazyVStack(spacing: 10) {
                             ForEach(selectedNotes) { note in
-                                Button { openedNote = note } label: {
+                                Button { open(note) } label: {
                                     NoteCardView(note: note, compact: true)
                                 }
                                 .buttonStyle(.plain)
@@ -107,6 +110,11 @@ struct NotesCalendarView: View {
                 NoteEditorView(note: note)
                     .environmentObject(store)
             }
+            .alert("Không thể mở khóa", isPresented: $showAuthError) {
+                Button("Đóng", role: .cancel) { }
+            } message: {
+                Text("Hãy xác thực bằng Face ID hoặc mật mã iPhone để xem ghi chú này.")
+            }
         }
     }
 
@@ -120,7 +128,7 @@ struct NotesCalendarView: View {
         return Button { selectedDate = date } label: {
             VStack(spacing: 3) {
                 Text("\(calendar.component(.day, from: date))")
-                    .font(.subheadline.weight(selected || today ? .bold : .regular))
+                    .font(.system(size: 14 * factor, weight: selected || today ? .bold : .regular))
                     .foregroundStyle(selected ? .white : .primary)
                 Circle()
                     .fill(hasNote ? (selected ? Color.white : Color.orange) : .clear)
@@ -131,6 +139,14 @@ struct NotesCalendarView: View {
             .background(selected ? Color.orange : (today ? Color.orange.opacity(0.10) : .clear), in: RoundedRectangle(cornerRadius: 11))
         }
         .buttonStyle(.plain)
+    }
+
+    private func open(_ note: MemoNote) {
+        guard note.isLocked else { openedNote = note; return }
+        NoteAccess.authenticate(reason: "Xác thực để xem ghi chú đã khóa") { success in
+            if success { openedNote = note }
+            else { showAuthError = true }
+        }
     }
 
     private func changeMonth(_ amount: Int) {

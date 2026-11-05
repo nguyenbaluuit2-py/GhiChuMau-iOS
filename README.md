@@ -1,33 +1,30 @@
-# Ghi Chú Màu — iOS SwiftUI, bản dựng cho ESign
+# Ghi Chú Màu v1.3 — iOS SwiftUI / ESign
 
-Ứng dụng ghi chú tiếng Việt có giao diện thẻ màu lấy cảm hứng từ WeNote, tên và thiết kế riêng; không liên kết với nhà phát triển WeNote.
+Ứng dụng ghi chú màu có tên và thiết kế riêng, lấy cảm hứng từ cách tổ chức ghi chú của WeNote, không liên kết với nhà phát triển WeNote.
 
-## Tính năng bản 1.0
+## Tính năng
 
-- Ghi chú văn bản và checklist
-- 7 màu ghi chú; nhãn; lọc và tìm kiếm
-- Ghim, lưu trữ, thùng rác, khôi phục
-- Chèn ảnh; lịch ghi chú; nhắc việc bằng thông báo iOS
-- Khóa toàn bộ ứng dụng bằng Face ID/Touch ID/mật mã iPhone
-- Tự lưu offline; xuất và nhập sao lưu JSON gồm dữ liệu và ảnh
+- Ghi chú văn bản, checklist, 7 màu thẻ, nhãn, ghim, lưu trữ, thùng rác, khôi phục.
+- **Mới v1.3:** cỡ chữ ứng dụng; cỡ chữ và phông chữ ghi chú; chọn nhiều ghi chú để thao tác hàng loạt; tìm kiếm tiếng Việt không dấu; hiển thị ngày giờ tạo/lưu; khóa từng ghi chú qua Face ID/mật mã; hai nút `Ghi chú mới` và `Việc cần làm` riêng biệt.
+- Chèn ảnh, lịch ghi chú, nhắc việc bằng thông báo iOS, khóa toàn ứng dụng, lưu offline và xuất/nhập sao lưu JSON.
+- Các dữ liệu ghi chú cũ được đọc theo cấu trúc JSON v1 và giữ nguyên thời gian tạo.
 
-Chưa có: iCloud, widget, ghi âm, nhắc lặp lại, rich text, khóa riêng từng ghi chú, chuyển dữ liệu trực tiếp từ WeNote.
+Chưa có: đồng bộ iCloud, widget, ghi âm, ghi chú rich text, mã hóa riêng từng ghi chú hoặc chuyển dữ liệu tự động từ WeNote.
 
-## Cách tạo IPA trên Windows và ký bằng ESign
+## Hướng dẫn nâng cấp
 
-Đọc ngay **[HUONG_DAN_ESIGN.md](HUONG_DAN_ESIGN.md)**.
+**Đọc `CAP_NHAT_V1_3_ESIGN.md` trước khi chép mã nguồn vào repository.**
 
-Bộ project có sẵn `.github/workflows/build-ipa.yml`. GitHub Actions có thể tạo `GhiChuMau-unsigned-ESign.ipa` sau khi chạy thành công; không cần macOS tại nhà và không cần tải chứng chỉ lên GitHub. **Bộ source ZIP này không chứa IPA đã biên dịch.**
+Quy trình: Windows → GitHub Desktop → GitHub Actions (Mac runner) → IPA chưa ký → ESign trên iPhone với chứng chỉ riêng. IPA không nằm trong source ZIP này.
 
-## Cấu trúc
+**Đảm bảo sao lưu JSON trước khi cập nhật; giữ Bundle ID `com.ghichumau.notes`; không xóa app cũ trước khi cài đè.**
 
-`GhiChuMau.xcodeproj` là project Xcode; `GhiChuMau/` chứa SwiftUI, mô hình dữ liệu, lưu trữ và assets. Build deployment iOS 17 trở lên. `GhiChuMau/GhiChuMauApp.swift` là điểm khởi chạy.
+## Bảo vệ dữ liệu
 
-## Trạng thái kiểm tra
+Khóa từng ghi chú yêu cầu Face ID hoặc mật mã khi mở, che nội dung xem trước và nội dung thông báo. Đây là khóa giao diện, không phải mã hóa độc lập từng ghi chú. Sao lưu JSON chứa cả ghi chú khóa dưới dạng văn bản dữ liệu có thể đọc được; hãy bảo quản tệp này cẩn thận. Không đăng chứng chỉ hay bản sao lưu lên GitHub.
 
-Đã kiểm tra cú pháp nguồn Swift bằng trình phân tích cú pháp Swift, định dạng Info.plist và cấu trúc dự án trên môi trường không có Xcode. **Chưa thể kiểm tra liên kết framework iOS hay chạy ứng dụng trên thiết bị**, vì cần Xcode/macOS hoặc workflow GitHub Actions có quyền chạy trong repo của bạn.
+## Trạng thái kiểm thử
 
-Dữ liệu được lưu trong vùng riêng của ứng dụng. Khóa sinh trắc học là lớp khóa giao diện, không phải mã hóa đầu-cuối. Trước khi dùng chính thức, hãy kiểm thử và sao lưu dữ liệu.
+Đã kiểm tra cú pháp Swift, Info.plist, thử nghiệm tìm kiếm không dấu và tương thích giải mã JSON cũ với Swift Foundation. **Chưa thể chạy Xcode thực tế trong môi trường hiện tại**. Hãy chạy workflow GitHub Actions để xác nhận biên dịch cho iPhone.
 
-## Nâng cấp 1.1
-Xem `CAP_NHAT_V1_1_ESIGN.md` để cập nhật từ phiên bản đã cài, giữ Bundle ID và sao lưu dữ liệu trước khi ký lại.
+Yêu cầu: iOS 17 trở lên. App SwiftUI tên `Ghi Chú Màu`, version `1.3` build `3`.

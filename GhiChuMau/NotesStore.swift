@@ -9,6 +9,7 @@ final class NotesStore: ObservableObject {
     @Published private(set) var labels: [MemoLabel] = []
 
     private let root: URL
+    private var readOnlyAfterLoadFailure = false
     private var databaseURL: URL { root.appendingPathComponent("notes.json") }
     private var photosDirectory: URL { root.appendingPathComponent("Photos", isDirectory: true) }
 
@@ -83,6 +84,59 @@ final class NotesStore: ObservableObject {
         persist()
     }
 
+    // Batch operations write the database once and preserve the original createdAt.
+    private func updateMany(_ ids: Set<UUID>, change: (inout MemoNote) -> Void) {
+        guard !ids.isEmpty else { return }
+        let now = Date()
+        for index in notes.indices where ids.contains(notes[index].id) {
+            change(&notes[index])
+            notes[index].modifiedAt = now
+            scheduleReminder(for: notes[index])
+        }
+        persist()
+    }
+
+    func pinMany(_ ids: Set<UUID>, pinned: Bool) {
+        updateMany(ids) { $0.isPinned = pinned }
+    }
+
+    func lockMany(_ ids: Set<UUID>, locked: Bool) {
+        updateMany(ids) { $0.isLocked = locked }
+    }
+
+    func archiveMany(_ ids: Set<UUID>, archived: Bool) {
+        updateMany(ids) { $0.isArchived = archived }
+    }
+
+    func labelMany(_ ids: Set<UUID>, labelID: UUID?) {
+        updateMany(ids) { $0.labelID = labelID }
+    }
+
+    func trashMany(_ ids: Set<UUID>) {
+        updateMany(ids) {
+            $0.deletedAt = Date()
+            $0.reminderAt = nil
+        }
+    }
+
+    func restoreMany(_ ids: Set<UUID>) {
+        updateMany(ids) { $0.deletedAt = nil }
+    }
+
+    func deleteForeverMany(_ ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        let removed = notes.filter { ids.contains($0.id) }
+        notes.removeAll { ids.contains($0.id) }
+        let remainingPhotos = Set(notes.flatMap(\.photoNames))
+        for name in Set(removed.flatMap(\.photoNames)) where !remainingPhotos.contains(name) {
+            try? FileManager.default.removeItem(at: photoURL(for: name))
+        }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: removed.map { $0.id.uuidString }
+        )
+        persist()
+    }
+
     func addLabel(_ name: String, color: NoteColor = .yellow) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !labels.contains(where: { $0.name.localizedCaseInsensitiveCompare(clean) == .orderedSame }) else { return }
@@ -148,13 +202,14 @@ final class NotesStore: ObservableObject {
         }
         notes = backup.database.notes
         labels = backup.database.labels
+        // A user-authorized restore is allowed after a failed read of the old database.
+        readOnlyAfterLoadFailure = false
         persist()
         for note in notes { scheduleReminder(for: note) }
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: databaseURL),
-              let database = try? JSONDecoder().decode(NotesDatabase.self, from: data) else {
+        if !FileManager.default.fileExists(atPath: databaseURL.path) {
             labels = [
                 MemoLabel(name: "Cá nhân", color: .yellow),
                 MemoLabel(name: "Công việc", color: .blue),
@@ -163,11 +218,23 @@ final class NotesStore: ObservableObject {
             persist()
             return
         }
-        notes = database.notes
-        labels = database.labels
+        // Never overwrite an existing database when the file is unreadable or decoding fails.
+        do {
+            let data = try Data(contentsOf: databaseURL)
+            let database = try JSONDecoder().decode(NotesDatabase.self, from: data)
+            notes = database.notes
+            labels = database.labels
+        } catch {
+            readOnlyAfterLoadFailure = true
+            print("Unable to read existing notes; original file preserved: \(error)")
+        }
     }
 
     private func persist() {
+        guard !readOnlyAfterLoadFailure else {
+            print("Database is read-only due to an earlier load failure; original file not overwritten.")
+            return
+        }
         do {
             let data = try JSONEncoder().encode(NotesDatabase(notes: notes, labels: labels))
             try data.write(to: databaseURL, options: [.atomic, .completeFileProtectionUnlessOpen])
@@ -183,8 +250,10 @@ final class NotesStore: ObservableObject {
         center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
-            content.title = note.title.isEmpty ? "Nhắc ghi chú" : note.title
-            content.body = note.kind == .text ? String(note.body.prefix(130)) : "Bạn có danh sách cần hoàn thành."
+            // Never reveal the content of a locked note on the iPhone lock screen.
+            content.title = note.isLocked ? "Nhắc ghi chú đã khóa" : (note.title.isEmpty ? "Nhắc ghi chú" : note.title)
+            content.body = note.isLocked ? "Mở Ghi Chú Màu để xem nội dung." :
+                (note.kind == .text ? String(note.body.prefix(130)) : "Bạn có danh sách cần hoàn thành.")
             content.sound = .default
             let fields = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
             let trigger = UNCalendarNotificationTrigger(dateMatching: fields, repeats: false)

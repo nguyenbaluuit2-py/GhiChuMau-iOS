@@ -8,7 +8,7 @@ struct GhiChuMauApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
-                .tint(Color(red: 0.24, green: 0.43, blue: 0.82))
+                .tint(.orange)
         }
     }
 }

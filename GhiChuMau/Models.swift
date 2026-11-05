@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import LocalAuthentication
 
 enum NoteKind: String, Codable, CaseIterable {
     case text
@@ -8,7 +9,6 @@ enum NoteKind: String, Codable, CaseIterable {
 
 enum NoteColor: String, Codable, CaseIterable, Identifiable {
     case yellow, peach, green, blue, lilac, pink, white
-
     var id: String { rawValue }
 
     var title: String {
@@ -36,6 +36,71 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+// All fonts below are system fonts provided by iOS; no external font is bundled.
+enum NoteFontChoice: String, CaseIterable, Identifiable {
+    case system, rounded, serif, avenir, monospaced
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "Mặc định (iPhone)"
+        case .rounded: return "Bo tròn"
+        case .serif: return "Có chân"
+        case .avenir: return "Avenir Next"
+        case .monospaced: return "Đơn cách"
+        }
+    }
+
+    func font(size: CGFloat, bold: Bool = false) -> Font {
+        let weight: Font.Weight = bold ? .bold : .regular
+        switch self {
+        case .system: return .system(size: size, weight: weight)
+        case .rounded: return .system(size: size, weight: weight, design: .rounded)
+        case .serif: return .system(size: size, weight: weight, design: .serif)
+        case .avenir: return .custom(bold ? "AvenirNext-DemiBold" : "AvenirNext-Regular", size: size)
+        case .monospaced: return .system(size: size, weight: weight, design: .monospaced)
+        }
+    }
+}
+
+enum NoteDateText {
+    static func dateTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "dd/MM/yyyy HH:mm"
+        return formatter.string(from: date)
+    }
+}
+
+enum NoteSearch {
+    static func normalize(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "vi_VN"))
+            .replacingOccurrences(of: "đ", with: "d")
+            .replacingOccurrences(of: "Đ", with: "d")
+            .lowercased()
+    }
+
+    static func matches(_ source: String, query: String) -> Bool {
+        let needle = normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        return needle.isEmpty || normalize(source).contains(needle)
+    }
+}
+
+// A device owner authentication prompt. This is a UI access lock, not per-note encryption.
+enum NoteAccess {
+    static func authenticate(reason: String, completion: @escaping (Bool) -> Void) {
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            completion(false)
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+            DispatchQueue.main.async { completion(success) }
+        }
+    }
+}
+
 struct ChecklistItem: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var text: String = ""
@@ -50,6 +115,7 @@ struct MemoNote: Identifiable, Codable, Equatable {
     var color: NoteColor = .yellow
     var labelID: UUID? = nil
     var isPinned: Bool = false
+    var isLocked: Bool = false
     var isArchived: Bool = false
     var deletedAt: Date? = nil
     var createdAt: Date = Date()
@@ -58,8 +124,33 @@ struct MemoNote: Identifiable, Codable, Equatable {
     var items: [ChecklistItem] = []
     var photoNames: [String] = []
 
-    // A new note is only kept when the user actually enters content or adds an attachment/reminder.
-    // Color and label alone are not considered content.
+    // Explicit decoding ensures v1.0-v1.2 notes without isLocked continue to load.
+    init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, body, kind, color, labelID, isPinned, isLocked, isArchived
+        case deletedAt, createdAt, modifiedAt, reminderAt, items, photoNames
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        title = try values.decodeIfPresent(String.self, forKey: .title) ?? ""
+        body = try values.decodeIfPresent(String.self, forKey: .body) ?? ""
+        kind = try values.decodeIfPresent(NoteKind.self, forKey: .kind) ?? .text
+        color = try values.decodeIfPresent(NoteColor.self, forKey: .color) ?? .yellow
+        labelID = try values.decodeIfPresent(UUID.self, forKey: .labelID)
+        isPinned = try values.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        isLocked = try values.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        isArchived = try values.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+        deletedAt = try values.decodeIfPresent(Date.self, forKey: .deletedAt)
+        createdAt = try values.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        modifiedAt = try values.decodeIfPresent(Date.self, forKey: .modifiedAt) ?? createdAt
+        reminderAt = try values.decodeIfPresent(Date.self, forKey: .reminderAt)
+        items = try values.decodeIfPresent([ChecklistItem].self, forKey: .items) ?? []
+        photoNames = try values.decodeIfPresent([String].self, forKey: .photoNames) ?? []
+    }
+
     var hasMeaningfulContent: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
         !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -90,6 +181,7 @@ struct NotesDatabase: Codable {
     var labels: [MemoLabel]
 }
 
+// Keep backup version 1: adding an optional/defaulted note field is backwards compatible.
 struct NotesBackup: Codable {
     var version: Int = 1
     var exportedAt: Date = Date()

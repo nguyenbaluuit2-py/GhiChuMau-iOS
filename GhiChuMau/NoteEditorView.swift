@@ -4,11 +4,20 @@ import PhotosUI
 struct NoteEditorView: View {
     @EnvironmentObject private var store: NotesStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var draft: MemoNote
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var skipSaveOnExit = false
     @State private var showPermanentDelete = false
     @State private var isNewDraft: Bool
+    @State private var needsReauthentication = false
+    @State private var isReauthenticating = false
+    @AppStorage("uiTextScale") private var uiTextScale = 1.0
+    @AppStorage("noteTextSize") private var noteTextSize = 17.0
+    @AppStorage("noteFontChoice") private var noteFontChoice = NoteFontChoice.system.rawValue
+
+    private var factor: CGFloat { CGFloat(uiTextScale) }
+    private var selectedFont: NoteFontChoice { NoteFontChoice(rawValue: noteFontChoice) ?? .system }
 
     init(note: MemoNote, isNew: Bool = false) {
         _draft = State(initialValue: note)
@@ -22,7 +31,7 @@ struct NoteEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     TextField("Tiêu đề", text: $draft.title)
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .font(selectedFont.font(size: CGFloat(noteTextSize + 8) * factor, bold: true))
                         .textInputAutocapitalization(.sentences)
                         .disabled(isInTrash)
 
@@ -30,13 +39,14 @@ struct NoteEditorView: View {
                         ZStack(alignment: .topLeading) {
                             if draft.body.isEmpty {
                                 Text("Viết nội dung ghi chú...")
+                                    .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
                                     .foregroundStyle(.black.opacity(0.38))
                                     .padding(.top, 8)
                                     .padding(.leading, 5)
                                     .allowsHitTesting(false)
                             }
                             TextEditor(text: $draft.body)
-                                .font(.system(size: 17))
+                                .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
                                 .scrollContentBackground(.hidden)
                                 .frame(minHeight: 230)
                                 .disabled(isInTrash)
@@ -55,15 +65,20 @@ struct NoteEditorView: View {
                             .foregroundStyle(.black.opacity(0.65))
                     }
 
-                    if isNewDraft && !draft.hasMeaningfulContent {
-                        Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundStyle(.black.opacity(0.5))
-                    } else {
-                        Text("Tự động lưu · \((store.find(draft.id)?.modifiedAt ?? draft.modifiedAt).formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption)
-                            .foregroundStyle(.black.opacity(0.48))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Tạo: \(NoteDateText.dateTime(draft.createdAt))", systemImage: "calendar.badge.plus")
+                        Label("Lưu cuối: \(NoteDateText.dateTime(store.find(draft.id)?.modifiedAt ?? draft.modifiedAt))", systemImage: "clock.arrow.circlepath")
+                        if isNewDraft && !draft.hasMeaningfulContent {
+                            Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
+                        } else {
+                            Label("Tự động lưu khi chỉnh sửa", systemImage: "checkmark.circle")
+                        }
+                        if draft.isLocked {
+                            Label("Đã khóa: sẽ yêu cầu Face ID hoặc mật mã khi mở lại", systemImage: "lock.fill")
+                        }
                     }
+                    .font(.system(size: 12 * factor))
+                    .foregroundStyle(.black.opacity(0.53))
                 }
                 .padding(20)
             }
@@ -88,6 +103,11 @@ struct NoteEditorView: View {
                                 draft.isPinned.toggle()
                             } label: {
                                 Label(draft.isPinned ? "Bỏ ghim" : "Ghim ghi chú", systemImage: "pin")
+                            }
+                            Button {
+                                draft.isLocked.toggle()
+                            } label: {
+                                Label(draft.isLocked ? "Bỏ khóa ghi chú" : "Khóa ghi chú", systemImage: draft.isLocked ? "lock.open" : "lock")
                             }
                             Button {
                                 draft.isArchived.toggle()
@@ -156,6 +176,40 @@ struct NoteEditorView: View {
                     selectedPhoto = nil
                 }
             }
+            .overlay {
+                if needsReauthentication {
+                    VStack(spacing: 18) {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.system(size: 50))
+                            .foregroundStyle(.orange)
+                        Text("Ghi chú đã khóa")
+                            .font(.title2.bold())
+                        Text("Xác thực để tiếp tục xem nội dung")
+                            .foregroundStyle(.secondary)
+                        Button("Mở bằng Face ID / mật mã") { reauthenticate() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(isReauthenticating)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active && draft.isLocked {
+                    needsReauthentication = true
+                } else if phase == .active && needsReauthentication {
+                    reauthenticate()
+                }
+            }
+        }
+    }
+
+    private func reauthenticate() {
+        guard !isReauthenticating else { return }
+        isReauthenticating = true
+        NoteAccess.authenticate(reason: "Mở lại ghi chú riêng tư") { success in
+            isReauthenticating = false
+            if success { needsReauthentication = false }
         }
     }
 
@@ -173,7 +227,7 @@ struct NoteEditorView: View {
             if !filled.isEmpty {
                 HStack {
                     Label("Đã xong \(done)/\(filled.count)", systemImage: "checklist")
-                        .font(.subheadline.weight(.medium))
+                        .font(.system(size: 14 * factor, weight: .medium))
                         .foregroundStyle(.black.opacity(0.55))
                     Spacer()
                     if done > 0 && !isInTrash {
@@ -193,6 +247,7 @@ struct NoteEditorView: View {
                     }
                     .buttonStyle(.plain)
                     TextField("Việc cần làm", text: $item.text, axis: .vertical)
+                        .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
                         .strikethrough(item.isDone)
                         .foregroundStyle(item.isDone ? .secondary : .primary)
                     Button {
@@ -275,9 +330,29 @@ struct NoteEditorView: View {
                     }
                 } label: {
                     Label(labelTitle, systemImage: "tag")
+                        .font(.system(size: 16 * factor))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                Menu {
+                    Section("Cỡ chữ (áp dụng mọi ghi chú)") {
+                        Button("Chữ nhỏ hơn") { noteTextSize = max(13, noteTextSize - 1) }
+                        Button("Chữ lớn hơn") { noteTextSize = min(28, noteTextSize + 1) }
+                        Button("Cỡ mặc định 17 pt") { noteTextSize = 17 }
+                    }
+                    Section("Phông chữ") {
+                        ForEach(NoteFontChoice.allCases) { face in
+                            Button {
+                                noteFontChoice = face.rawValue
+                            } label: {
+                                Label(face.title, systemImage: noteFontChoice == face.rawValue ? "checkmark" : "textformat")
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "textformat.size").font(.title3)
+                }
+                .accessibilityLabel("Cỡ chữ và phông chữ")
                 if draft.reminderAt == nil {
                     Button {
                         draft.reminderAt = Date().addingTimeInterval(3600)
