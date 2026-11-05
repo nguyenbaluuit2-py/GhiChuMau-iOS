@@ -38,9 +38,8 @@ struct NotesCalendarView: View {
                             Image(systemName: "chevron.left").frame(width: 38, height: 38)
                         }
                         Spacer()
-                        Text(displayMonth.formatted(.dateTime.month(.wide).year()))
+                        Text(displayMonth.formatted(.dateTime.month(.wide).year()).capitalized)
                             .font(.title3.bold())
-                            .textCase(.capitalized)
                         Spacer()
                         Button { changeMonth(1) } label: {
                             Image(systemName: "chevron.right").frame(width: 38, height: 38)
