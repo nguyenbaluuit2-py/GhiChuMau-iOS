@@ -23,6 +23,12 @@ struct NotesHomeView: View {
     @State private var showBulkPopup = false
     @State private var bulkPopupPage: BulkPopupPage = .main
     @State private var utilityPopup: UtilityPopup?
+    @FocusState private var searchFocused: Bool
+    @State private var moreButtonFrame: CGRect = .zero
+    @State private var sortButtonFrame: CGRect = .zero
+    @State private var bulkButtonFrame: CGRect = .zero
+    @State private var utilityPopupSize: CGSize = .zero
+    @State private var bulkPopupSize: CGSize = .zero
 
     private var factor: CGFloat { CGFloat(uiTextScale) }
 
@@ -79,13 +85,13 @@ struct NotesHomeView: View {
                         }
                         .padding(14)
                     }
+                    .scrollDismissesKeyboard(.interactively)
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            .coordinateSpace(name: HomeOverlaySpace.coordinateSpaceName)
             .safeAreaInset(edge: .bottom) {
                 if selecting {
-                    // Keep the v1.3 combined actions at the bottom, while v1.4
-                    // icon shortcuts remain visible above the note list.
                     selectionBottomControls
                 } else if scope != .trash {
                     createButtons
@@ -96,36 +102,8 @@ struct NotesHomeView: View {
                 NoteEditorView(note: note, isNew: store.find(note.id) == nil)
                     .environmentObject(store)
             }
-            // Small utility pop-ups also avoid the darkened native Menu backdrop.
-            .overlay(alignment: .topTrailing) {
-                if let utilityPopup, !selecting {
-                    ZStack(alignment: .topTrailing) {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture { self.utilityPopup = nil }
-                        utilityPopupCard(utilityPopup)
-                            .padding(.top, utilityPopup == .more ? 61 : 203)
-                            .padding(.trailing, 16)
-                    }
-                    .transaction { $0.disablesAnimations = true }
-                }
-            }
-            // Stable overlay: pop-up is drawn over the same screen, never
-            // re-layouts the note grid or the bottom action controls.
-            .overlay(alignment: .bottomTrailing) {
-                if selecting && showBulkPopup {
-                    ZStack(alignment: .bottomTrailing) {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture { showBulkPopup = false }
-
-                        bulkPopupCard
-                            .padding(.trailing, 16)
-                            .padding(.bottom, 137)
-                    }
-                    .transaction { $0.disablesAnimations = true }
-                }
-            }
+            .overlay { utilityPopupOverlay }
+            .overlay { bulkPopupOverlay }
             .alert("Thêm nhãn mới", isPresented: $showNewLabel) {
                 TextField("Tên nhãn", text: $newLabelName)
                 Button("Hủy", role: .cancel) { newLabelName = "" }
@@ -218,7 +196,10 @@ struct NotesHomeView: View {
                     }
                     .accessibilityLabel(gridMode ? "Xem dạng danh sách" : "Xem dạng lưới")
                     if !visible.isEmpty {
-                        Button { selecting = true } label: {
+                        Button {
+                            dismissKeyboard()
+                            selecting = true
+                        } label: {
                             Image(systemName: "checkmark.circle")
                                 .font(.title3)
                                 .frame(width: 44, height: 44)
@@ -226,11 +207,15 @@ struct NotesHomeView: View {
                         }
                         .accessibilityLabel("Chọn nhiều ghi chú")
                     }
-                    Button { utilityPopup = .more } label: {
+                    Button {
+                        dismissKeyboard()
+                        utilityPopup = .more
+                    } label: {
                         Image(systemName: "ellipsis.circle")
                             .font(.title3)
                             .frame(width: 44, height: 44)
                     }
+                    .captureFrame(in: .named(HomeOverlaySpace.coordinateSpaceName)) { moreButtonFrame = $0 }
                     .accessibilityLabel("Menu ghi chú")
                 }
                 .padding(.horizontal, 16)
@@ -291,30 +276,34 @@ struct NotesHomeView: View {
             .padding(.leading, 14)
             .padding(.trailing, 7)
             Divider()
-            if kind == .more {
-                popupRow("Thêm nhãn", icon: "tag") {
-                    utilityPopup = nil
-                    showNewLabel = true
-                }
-                popupRow("Đã ghim", icon: "pin") { setScopeFromUtility(.pinned) }
-                popupRow("Lưu trữ", icon: "archivebox") { setScopeFromUtility(.archived) }
-                popupRow("Thùng rác", icon: "trash") { setScopeFromUtility(.trash) }
-            } else {
-                popupRow("Mới chỉnh sửa", icon: sortOrder == "modified" ? "checkmark.circle.fill" : "clock") {
-                    sortOrder = "modified"
-                    utilityPopup = nil
-                }
-                popupRow("Mới tạo", icon: sortOrder == "created" ? "checkmark.circle.fill" : "calendar") {
-                    sortOrder = "created"
-                    utilityPopup = nil
-                }
-                popupRow("Tên A–Z", icon: sortOrder == "title" ? "checkmark.circle.fill" : "textformat.abc") {
-                    sortOrder = "title"
-                    utilityPopup = nil
+            VStack(spacing: 0) {
+                if kind == .more {
+                    popupRow("Thêm nhãn", icon: "tag") {
+                        utilityPopup = nil
+                        showNewLabel = true
+                    }
+                    popupRow("Đã ghim", icon: "pin") { setScopeFromUtility(.pinned) }
+                    popupRow("Lưu trữ", icon: "archivebox") { setScopeFromUtility(.archived) }
+                    popupRow("Thùng rác", icon: "trash") { setScopeFromUtility(.trash) }
+                } else {
+                    popupRow("Mới chỉnh sửa", icon: sortOrder == "modified" ? "checkmark.circle.fill" : "clock") {
+                        sortOrder = "modified"
+                        utilityPopup = nil
+                    }
+                    popupRow("Mới tạo", icon: sortOrder == "created" ? "checkmark.circle.fill" : "calendar") {
+                        sortOrder = "created"
+                        utilityPopup = nil
+                    }
+                    popupRow("Tên A–Z", icon: sortOrder == "title" ? "checkmark.circle.fill" : "textformat.abc") {
+                        sortOrder = "title"
+                        utilityPopup = nil
+                    }
                 }
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(width: 247)
+        .readSize { utilityPopupSize = $0 }
         .background(Color(uiColor: .secondarySystemGroupedBackground),
                     in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
@@ -322,6 +311,7 @@ struct NotesHomeView: View {
     }
 
     private func setScopeFromUtility(_ newScope: NoteScope) {
+        dismissKeyboard()
         utilityPopup = nil
         scope = newScope
     }
@@ -356,6 +346,7 @@ struct NotesHomeView: View {
                         .contentShape(Circle())
                         .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
                 }
+                .captureFrame(in: .named(HomeOverlaySpace.coordinateSpaceName)) { bulkButtonFrame = $0 }
                 .buttonStyle(QuietTapStyle())
                 .accessibilityLabel("Thao tác")
                 .accessibilityHint("Mở menu thao tác với ghi chú được chọn")
@@ -386,6 +377,7 @@ struct NotesHomeView: View {
 
     private func presentBulkPopup(_ page: BulkPopupPage) {
         guard selecting, !selectedIDs.isEmpty else { return }
+        dismissKeyboard()
         bulkPopupPage = page
         showBulkPopup = true
     }
@@ -422,12 +414,20 @@ struct NotesHomeView: View {
             .padding(.horizontal, 10)
             .padding(.top, 6)
             Divider()
-            ScrollView {
-                VStack(spacing: 0) { bulkPopupRows }
+            Group {
+                if bulkPopupNeedsScroll {
+                    ScrollView {
+                        VStack(spacing: 0) { bulkPopupRows }
+                    }
+                    .frame(maxHeight: 340)
+                } else {
+                    VStack(spacing: 0) { bulkPopupRows }
+                }
             }
-            .frame(maxHeight: 345)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(width: 283)
+        .readSize { bulkPopupSize = $0 }
         .background(Color(uiColor: .secondarySystemGroupedBackground),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.primary.opacity(0.08)))
@@ -530,6 +530,97 @@ struct NotesHomeView: View {
         .overlay(alignment: .bottom) { Divider().padding(.leading, 49) }
     }
 
+
+    private var utilityPopupOverlay: some View {
+        GeometryReader { proxy in
+            if let utilityPopup, !selecting {
+                ZStack {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            self.utilityPopup = nil
+                            dismissKeyboard()
+                        }
+                    utilityPopupCard(utilityPopup)
+                        .position(popupPosition(
+                            popupSize: utilityPopupSize,
+                            anchor: utilityAnchorFrame(for: utilityPopup),
+                            container: proxy.size,
+                            preferAbove: false
+                        ))
+                }
+                .transaction { $0.disablesAnimations = true }
+            }
+        }
+    }
+
+    private var bulkPopupOverlay: some View {
+        GeometryReader { proxy in
+            if selecting && showBulkPopup {
+                ZStack {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            showBulkPopup = false
+                            dismissKeyboard()
+                        }
+                    bulkPopupCard
+                        .position(popupPosition(
+                            popupSize: bulkPopupSize,
+                            anchor: bulkButtonFrame,
+                            container: proxy.size,
+                            preferAbove: true
+                        ))
+                }
+                .transaction { $0.disablesAnimations = true }
+            }
+        }
+    }
+
+    private var bulkPopupNeedsScroll: Bool {
+        switch bulkPopupPage {
+        case .labels:
+            return store.labels.count > 5
+        default:
+            return false
+        }
+    }
+
+    private func utilityAnchorFrame(for popup: UtilityPopup) -> CGRect {
+        switch popup {
+        case .more: return moreButtonFrame
+        case .sort: return sortButtonFrame
+        }
+    }
+
+    private func popupPosition(popupSize: CGSize, anchor: CGRect, container: CGSize, preferAbove: Bool) -> CGPoint {
+        let width = max(popupSize.width, 220)
+        let height = max(popupSize.height, 60)
+        let sidePadding: CGFloat = 12
+        let verticalGap: CGFloat = 10
+
+        var x = anchor.maxX - width / 2
+        x = min(max(width / 2 + sidePadding, x), container.width - width / 2 - sidePadding)
+
+        var y = preferAbove ? anchor.minY - verticalGap - height / 2 : anchor.maxY + verticalGap + height / 2
+        let minY = height / 2 + sidePadding
+        let maxY = container.height - height / 2 - sidePadding
+
+        if y < minY {
+            y = anchor.maxY + verticalGap + height / 2
+        }
+        if y > maxY {
+            y = anchor.minY - verticalGap - height / 2
+        }
+        y = min(max(minY, y), maxY)
+
+        return CGPoint(x: x, y: y)
+    }
+
+    private func dismissKeyboard() {
+        searchFocused = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
     private var listOptions: some View {
         HStack(spacing: 10) {
             Text(selecting ? "Đã chọn \(selectedIDs.count) / \(visible.count)" : "\(visible.count) ghi chú")
@@ -546,10 +637,14 @@ struct NotesHomeView: View {
                 }
                 .font(.system(size: 13 * factor))
             } else {
-                Button { utilityPopup = .sort } label: {
+                Button {
+                    dismissKeyboard()
+                    utilityPopup = .sort
+                } label: {
                     Label("Sắp xếp", systemImage: "arrow.up.arrow.down")
                         .font(.system(size: 13 * factor, weight: .medium))
                 }
+                .captureFrame(in: .named(HomeOverlaySpace.coordinateSpaceName)) { sortButtonFrame = $0 }
                 .accessibilityLabel("Sắp xếp ghi chú")
             }
         }
@@ -566,6 +661,8 @@ struct NotesHomeView: View {
                 .font(.system(size: 16 * factor))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($searchFocused)
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -589,7 +686,7 @@ struct NotesHomeView: View {
                 filterPill("Đã ghim", for: .pinned)
                 filterPill("Lưu trữ", for: .archived)
                 filterPill("Thùng rác", for: .trash)
-                Button { showNewLabel = true } label: {
+                Button { dismissKeyboard(); showNewLabel = true } label: {
                     Image(systemName: "plus.circle")
                         .font(.title3).padding(.horizontal, 6)
                 }
@@ -603,7 +700,10 @@ struct NotesHomeView: View {
 
     private func filterPill(_ title: String, for target: NoteScope, color: Color? = nil) -> some View {
         let selected = scope == target
-        return Button { scope = target } label: {
+        return Button {
+            dismissKeyboard()
+            scope = target
+        } label: {
             Text(title)
                 .font(.system(size: 14 * factor, weight: selected ? .semibold : .medium))
                 .lineLimit(1)
@@ -647,6 +747,7 @@ struct NotesHomeView: View {
     }
 
     private func create(_ kind: NoteKind) {
+        dismissKeyboard()
         let labelID: UUID?
         if case .label(let id) = scope { labelID = id } else { labelID = nil }
         var newNote = store.create(kind: kind, labelID: labelID)
@@ -655,10 +756,12 @@ struct NotesHomeView: View {
     }
 
     private func open(_ note: MemoNote) {
+        dismissKeyboard()
         withAccess(for: note) { openedNote = note }
     }
 
     private func beginSelection(_ id: UUID) {
+        dismissKeyboard()
         utilityPopup = nil
         if !selecting { selecting = true }
         selectedIDs.insert(id)
@@ -677,6 +780,7 @@ struct NotesHomeView: View {
     }
 
     private func endSelection() {
+        dismissKeyboard()
         selectedIDs.removeAll()
         selecting = false
         showBulkPopup = false
@@ -754,4 +858,44 @@ private struct QuietTapStyle: ButtonStyle {
 
 private enum UtilityPopup: Equatable {
     case more, sort
+}
+
+private enum HomeOverlaySpace {
+    static let coordinateSpaceName = "NotesHomeOverlaySpace"
+}
+
+private struct PopupFramePreferenceKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        value = nextValue()
+    }
+}
+
+private struct PopupSizePreferenceKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
+    }
+}
+
+private extension View {
+    func captureFrame(in space: CoordinateSpace, perform: @escaping (CGRect) -> Void) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear
+                    .preference(key: PopupFramePreferenceKey.self, value: proxy.frame(in: space))
+            }
+        )
+        .onPreferenceChange(PopupFramePreferenceKey.self, perform: perform)
+    }
+
+    func readSize(_ onChange: @escaping (CGSize) -> Void) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear
+                    .preference(key: PopupSizePreferenceKey.self, value: proxy.size)
+            }
+        )
+        .onPreferenceChange(PopupSizePreferenceKey.self, perform: onChange)
+    }
 }

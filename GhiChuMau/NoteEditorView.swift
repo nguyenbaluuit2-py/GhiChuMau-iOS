@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 struct NoteEditorView: View {
     @EnvironmentObject private var store: NotesStore
@@ -12,6 +13,7 @@ struct NoteEditorView: View {
     @State private var isNewDraft: Bool
     @State private var needsReauthentication = false
     @State private var isReauthenticating = false
+    @FocusState private var focusedField: EditorFocusField?
     @AppStorage("uiTextScale") private var uiTextScale = 1.0
     @AppStorage("noteTextSize") private var noteTextSize = 17.0
     @AppStorage("noteFontChoice") private var noteFontChoice = NoteFontChoice.system.rawValue
@@ -28,61 +30,53 @@ struct NoteEditorView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    TextField("Tiêu đề", text: $draft.title)
-                        .font(selectedFont.font(size: CGFloat(noteTextSize + 8) * factor, bold: true))
-                        .textInputAutocapitalization(.sentences)
-                        .disabled(isInTrash)
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        TextField("Tiêu đề", text: $draft.title)
+                            .font(selectedFont.font(size: CGFloat(noteTextSize + 8) * factor, bold: true))
+                            .textInputAutocapitalization(.sentences)
+                            .disabled(isInTrash)
+                            .focused($focusedField, equals: .title)
 
-                    if draft.kind == .text {
-                        ZStack(alignment: .topLeading) {
-                            if draft.body.isEmpty {
-                                Text("Viết nội dung ghi chú...")
-                                    .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
-                                    .foregroundStyle(.black.opacity(0.38))
-                                    .padding(.top, 8)
-                                    .padding(.leading, 5)
-                                    .allowsHitTesting(false)
-                            }
-                            TextEditor(text: $draft.body)
-                                .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
-                                .scrollContentBackground(.hidden)
-                                .frame(minHeight: 230)
-                                .disabled(isInTrash)
-                        }
-                    } else {
-                        checklistEditor
-                    }
-
-                    if !draft.photoNames.isEmpty {
-                        photosGrid
-                    }
-
-                    if let date = draft.reminderAt {
-                        Label("Nhắc lúc \(date.formatted(date: .abbreviated, time: .shortened))", systemImage: "alarm")
-                            .font(.subheadline)
-                            .foregroundStyle(.black.opacity(0.65))
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("Tạo: \(NoteDateText.dateTime(draft.createdAt))", systemImage: "calendar.badge.plus")
-                        Label("Lưu cuối: \(NoteDateText.dateTime(store.find(draft.id)?.modifiedAt ?? draft.modifiedAt))", systemImage: "clock.arrow.circlepath")
-                        if isNewDraft && !draft.hasMeaningfulContent {
-                            Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
+                        if draft.kind == .text {
+                            textEditorSection(totalHeight: proxy.size.height)
                         } else {
-                            Label("Tự động lưu khi chỉnh sửa", systemImage: "checkmark.circle")
+                            checklistEditor
+                                .frame(minHeight: max(260, proxy.size.height * 0.42), alignment: .top)
                         }
-                        if draft.isLocked {
-                            Label("Đã khóa: sẽ yêu cầu Face ID hoặc mật mã khi mở lại", systemImage: "lock.fill")
+
+                        if !draft.photoNames.isEmpty {
+                            photosGrid
                         }
+
+                        if let date = draft.reminderAt {
+                            Label("Nhắc lúc \(date.formatted(date: .abbreviated, time: .shortened))", systemImage: "alarm")
+                                .font(.subheadline)
+                                .foregroundStyle(.black.opacity(0.65))
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Tạo: \(NoteDateText.dateTime(draft.createdAt))", systemImage: "calendar.badge.plus")
+                            Label("Lưu cuối: \(NoteDateText.dateTime(store.find(draft.id)?.modifiedAt ?? draft.modifiedAt))", systemImage: "clock.arrow.circlepath")
+                            if isNewDraft && !draft.hasMeaningfulContent {
+                                Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
+                            } else {
+                                Label("Tự động lưu khi chỉnh sửa", systemImage: "checkmark.circle")
+                            }
+                            if draft.isLocked {
+                                Label("Đã khóa: sẽ yêu cầu Face ID hoặc mật mã khi mở lại", systemImage: "lock.fill")
+                            }
+                        }
+                        .font(.system(size: 12 * factor))
+                        .foregroundStyle(.black.opacity(0.53))
                     }
-                    .font(.system(size: 12 * factor))
-                    .foregroundStyle(.black.opacity(0.53))
+                    .padding(20)
+                    .frame(minHeight: proxy.size.height - 6, alignment: .top)
                 }
-                .padding(20)
+                .scrollDismissesKeyboard(.interactively)
+                .background(draft.color.background.ignoresSafeArea())
             }
-            .background(draft.color.background.ignoresSafeArea())
             .tint(.orange)
             .safeAreaInset(edge: .bottom) {
                 editorTools
@@ -135,8 +129,11 @@ struct NoteEditorView: View {
                     if isInTrash {
                         Button("Xóa hẳn", role: .destructive) { showPermanentDelete = true }
                     } else {
-                        Button("Xong") { dismiss() }
-                            .fontWeight(.semibold)
+                        Button("Xong") {
+                            dismissKeyboard()
+                            dismiss()
+                        }
+                        .fontWeight(.semibold)
                     }
                 }
             }
@@ -151,7 +148,6 @@ struct NoteEditorView: View {
             }
             .onChange(of: draft) { _, newValue in
                 guard !skipSaveOnExit && !isInTrash else { return }
-                // Existing notes still save normally even if the user clears their content.
                 if !isNewDraft || newValue.hasMeaningfulContent {
                     store.upsert(newValue)
                 }
@@ -159,8 +155,6 @@ struct NoteEditorView: View {
             .onDisappear {
                 guard !skipSaveOnExit && !isInTrash else { return }
                 if isNewDraft && !draft.hasMeaningfulContent {
-                    // The user typed something then erased it, or added empty checklist rows.
-                    // Only the newly created draft is discarded, never an older saved note.
                     if let saved = store.find(draft.id) { store.deleteForever(saved) }
                 } else {
                     store.upsert(draft)
@@ -194,6 +188,9 @@ struct NoteEditorView: View {
                     .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                 }
             }
+            .onAppear {
+                focusedField = nil
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active && draft.isLocked {
                     needsReauthentication = true
@@ -202,6 +199,33 @@ struct NoteEditorView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func textEditorSection(totalHeight: CGFloat) -> some View {
+        let targetHeight = max(350, totalHeight - 325)
+        ZStack(alignment: .topLeading) {
+            if draft.body.isEmpty {
+                Text("Viết nội dung ghi chú...")
+                    .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
+                    .foregroundStyle(.black.opacity(0.38))
+                    .padding(.top, 8)
+                    .padding(.leading, 5)
+                    .allowsHitTesting(false)
+            }
+            TextEditor(text: $draft.body)
+                .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: targetHeight, alignment: .top)
+                .focused($focusedField, equals: .body)
+                .disabled(isInTrash)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func dismissKeyboard() {
+        focusedField = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func reauthenticate() {
@@ -388,4 +412,9 @@ struct NoteEditorView: View {
         guard let id = draft.labelID else { return "Nhãn" }
         return store.labels.first(where: { $0.id == id })?.name ?? "Nhãn"
     }
+}
+
+private enum EditorFocusField: Hashable {
+    case title
+    case body
 }
