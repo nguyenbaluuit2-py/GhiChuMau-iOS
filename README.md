@@ -18,3 +18,11 @@
 Đọc `CAP_NHAT_V1_4_3_ESIGN.md` và `KIEM_TRA_V1_4_3.md` để cập nhật và kiểm tra. **Không đăng tải bản sao lưu JSON, `.p12`, `.mobileprovision` lên GitHub.**
 
 Bản này đã qua **kiểm tra cú pháp**, chưa qua **build Xcode/iPhone**. Popup của trang chủ không làm tối nền; một số giao diện hệ thống như Face ID có hiệu ứng riêng của iOS không thể tắt bằng cách sửa menu ứng dụng.
+
+## Cập nhật v1.4.6
+
+- Các nút Ghim/Khóa/Nhãn/Xóa, Thao tác, Sắp xếp và menu góc phải dùng một hệ popup đồng bộ về kiểu dáng, chiều rộng và cách định vị sát nút; popup ngắn không có khoảng trắng thừa.
+- Ghi chú và danh sách việc cần làm dùng chung kích thước vùng soạn thảo, màu, phông chữ, thanh công cụ và trình bày ngày giờ.
+- Không thêm nút ẩn bàn phím. Dữ liệu và Bundle ID giữ nguyên.
+- Xem `CAP_NHAT_V1_4_6_ESIGN.md` và `KIEM_TRA_V1_4_6.md`.
+- Phiên bản hiển thị trong ESign và Cài đặt iOS được đặt thành `1.4.6` (build `9`); Bundle ID không đổi.

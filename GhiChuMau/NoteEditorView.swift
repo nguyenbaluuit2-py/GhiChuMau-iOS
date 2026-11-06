@@ -39,11 +39,13 @@ struct NoteEditorView: View {
                             .disabled(isInTrash)
                             .focused($focusedField, equals: .title)
 
+                        // Text and checklist share the same full-height editing region.
+                        // Short lists no longer leave the metadata halfway up the page.
                         if draft.kind == .text {
                             textEditorSection(totalHeight: proxy.size.height)
                         } else {
                             checklistEditor
-                                .frame(minHeight: max(260, proxy.size.height * 0.42), alignment: .top)
+                                .frame(minHeight: editorAreaHeight(for: proxy.size.height), alignment: .top)
                         }
 
                         if !draft.photoNames.isEmpty {
@@ -81,7 +83,8 @@ struct NoteEditorView: View {
             .safeAreaInset(edge: .bottom) {
                 editorTools
             }
-            .navigationTitle(isInTrash ? "Thùng rác" : "Chỉnh sửa ghi chú")
+            .navigationTitle(isInTrash ? "Thùng rác" :
+                (draft.kind == .checklist ? "Chỉnh sửa danh sách" : "Chỉnh sửa ghi chú"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -201,9 +204,13 @@ struct NoteEditorView: View {
         }
     }
 
+    private func editorAreaHeight(for screenHeight: CGFloat) -> CGFloat {
+        max(350, screenHeight - 325)
+    }
+
     @ViewBuilder
     private func textEditorSection(totalHeight: CGFloat) -> some View {
-        let targetHeight = max(350, totalHeight - 325)
+        let targetHeight = editorAreaHeight(for: totalHeight)
         ZStack(alignment: .topLeading) {
             if draft.body.isEmpty {
                 Text("Viết nội dung ghi chú...")
