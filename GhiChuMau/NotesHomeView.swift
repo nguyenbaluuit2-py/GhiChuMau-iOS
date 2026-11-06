@@ -20,6 +20,9 @@ struct NotesHomeView: View {
     @State private var showBatchTrashConfirmation = false
     @State private var showBatchEraseConfirmation = false
     @State private var showAuthError = false
+    // Independent presentation state: opening the bulk actions panel never changes selection.
+    @State private var showBulkActionSheet = false
+    @State private var finishSelectionAfterSheet = false
 
     private var factor: CGFloat { CGFloat(uiTextScale) }
 
@@ -93,6 +96,21 @@ struct NotesHomeView: View {
                 NoteEditorView(note: note, isNew: store.find(note.id) == nil)
                     .environmentObject(store)
             }
+            .sheet(isPresented: $showBulkActionSheet, onDismiss: {
+                // End multi-select only AFTER the panel has finished dismissing.
+                // This prevents the underlying bottom bar from flashing during presentation.
+                if finishSelectionAfterSheet {
+                    finishSelectionAfterSheet = false
+                    endSelection()
+                }
+            }) {
+                BulkActionsSheet(
+                    count: selectedIDs.count,
+                    scope: scope,
+                    labels: store.labels,
+                    onAction: performFromBulkSheet
+                )
+            }
             .alert("Thêm nhãn mới", isPresented: $showNewLabel) {
                 TextField("Tên nhãn", text: $newLabelName)
                 Button("Hủy", role: .cancel) { newLabelName = "" }
@@ -135,7 +153,7 @@ struct NotesHomeView: View {
     // Both normal text notes and checklists use this same card component.
     private func noteTile(_ note: MemoNote) -> some View {
         ZStack(alignment: .topTrailing) {
-            NoteCardView(note: note, compact: !gridMode)
+            NoteCardView(note: note, compact: !gridMode, showPin: !selecting)
             if selecting {
                 Image(systemName: selectedIDs.contains(note.id) ? "checkmark.circle.fill" : "circle")
                     .font(.title2.weight(.bold))
@@ -202,10 +220,18 @@ struct NotesHomeView: View {
                     Button { gridMode.toggle() } label: {
                         Image(systemName: gridMode ? "list.bullet" : "square.grid.2x2")
                             .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
+                    .accessibilityLabel(gridMode ? "Xem dạng danh sách" : "Xem dạng lưới")
                     if !visible.isEmpty {
-                        Button("Chọn") { selecting = true }
-                            .font(.system(size: 15 * factor, weight: .semibold))
+                        Button { selecting = true } label: {
+                            Image(systemName: "checkmark.circle")
+                                .font(.title3)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Chọn nhiều ghi chú")
                     }
                     Menu {
                         Button { showNewLabel = true } label: { Label("Thêm nhãn", systemImage: "tag") }
@@ -215,6 +241,7 @@ struct NotesHomeView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .font(.title3)
+                            .frame(width: 44, height: 44)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -288,7 +315,7 @@ struct NotesHomeView: View {
         Image(systemName: name)
             .font(.system(size: 21, weight: .medium))
             .foregroundStyle(selectedIDs.isEmpty ? Color.gray : Color.orange)
-            .frame(maxWidth: .infinity, minHeight: 43)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
     }
 
@@ -297,7 +324,7 @@ struct NotesHomeView: View {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(selectedIDs.isEmpty ? Color.gray : (destructive ? Color.red : Color.orange))
-                .frame(maxWidth: .infinity, minHeight: 43)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -305,70 +332,46 @@ struct NotesHomeView: View {
         .disabled(selectedIDs.isEmpty)
     }
 
-    // Combined actions from v1.3. This bar is intentionally shown in addition
-    // to the quick icon toolbar above the list while selecting multiple notes.
+    // v1.4.2: the three-dot action is a circular, self-contained button, directly
+    // ABOVE a separate "Bỏ chọn" button. No nested Menu in the bottom safe-area bar.
     private var bulkActionBar: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             Text("\(selectedIDs.count) đã chọn")
                 .font(.system(size: 14 * factor, weight: .semibold))
+                .foregroundStyle(.primary)
                 .lineLimit(1)
-            Spacer(minLength: 4)
-
-            if scope == .trash {
-                Button("Khôi phục") {
-                    performForSelection { store.restoreMany($0) }
-                }
-                .disabled(selectedIDs.isEmpty)
-                Button(role: .destructive) { showBatchEraseConfirmation = true } label: {
-                    Image(systemName: "trash.slash")
-                }
-                .accessibilityLabel("Xóa vĩnh viễn")
-                .disabled(selectedIDs.isEmpty)
-            } else {
-                Menu {
-                    Button { performForSelection { store.pinMany($0, pinned: true) } } label: {
-                        Label("Ghim", systemImage: "pin.fill")
-                    }
-                    Button { performForSelection { store.pinMany($0, pinned: false) } } label: {
-                        Label("Bỏ ghim", systemImage: "pin.slash")
-                    }
-                    Button { performForSelection { store.lockMany($0, locked: true) } } label: {
-                        Label("Khóa ghi chú", systemImage: "lock.fill")
-                    }
-                    Button { performForSelection { store.lockMany($0, locked: false) } } label: {
-                        Label("Bỏ khóa", systemImage: "lock.open")
-                    }
-                    Menu("Đặt nhãn") {
-                        Button("Không có nhãn") {
-                            performForSelection { store.labelMany($0, labelID: nil) }
-                        }
-                        ForEach(store.labels) { label in
-                            Button(label.name) {
-                                performForSelection { store.labelMany($0, labelID: label.id) }
-                            }
-                        }
-                    }
-                    Button {
-                        performForSelection { store.archiveMany($0, archived: scope != .archived) }
-                    } label: {
-                        Label(scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ", systemImage: "archivebox")
-                    }
-                    Divider()
-                    Button(role: .destructive) { showBatchTrashConfirmation = true } label: {
-                        Label("Chuyển vào thùng rác", systemImage: "trash")
-                    }
+                .minimumScaleFactor(0.85)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            VStack(spacing: 3) {
+                Button {
+                    guard !selectedIDs.isEmpty else { return }
+                    // Only presentation state changes; selection and layout stay stable.
+                    showBulkActionSheet = true
                 } label: {
-                    Label("Thao tác", systemImage: "ellipsis.circle.fill")
-                        .font(.system(size: 14 * factor, weight: .semibold))
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 46, height: 46)
+                        .background(Color.orange, in: Circle())
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Thao tác tổng hợp")
+                .accessibilityHint("Mở bảng ghim, khóa, nhãn, lưu trữ và xóa các ghi chú đã chọn")
                 .disabled(selectedIDs.isEmpty)
+
+                Button("Bỏ chọn") { endSelection() }
+                    .font(.system(size: 13 * factor, weight: .medium))
+                    .frame(minWidth: 72, minHeight: 30)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Bỏ chọn tất cả và thoát")
             }
-            // An explicit way to leave multi-select without using the top X.
-            Button("Bỏ chọn") { endSelection() }
-                .font(.system(size: 14 * factor, weight: .medium))
+            .frame(width: 92)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.horizontal, 18)
+        .padding(.top, 7)
+        .padding(.bottom, 4)
         .background(.regularMaterial)
     }
 
@@ -443,7 +446,8 @@ struct NotesHomeView: View {
                         .font(.title3).padding(.horizontal, 6)
                 }
             }
-            .padding(.horizontal, 15)
+            .padding(.leading, 15)
+            .padding(.trailing, 26)
             .padding(.bottom, 12)
         }
     }
@@ -453,6 +457,7 @@ struct NotesHomeView: View {
         return Button { scope = target } label: {
             Text(title)
                 .font(.system(size: 14 * factor, weight: selected ? .semibold : .medium))
+                .lineLimit(1)
                 .foregroundStyle(selected ? .white : Color.primary)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
@@ -463,12 +468,13 @@ struct NotesHomeView: View {
 
     private var createButtons: some View {
         HStack(spacing: 10) {
-            Spacer(minLength: 0)
             Button { create(.checklist) } label: {
                 Label("Việc cần làm", systemImage: "checklist")
                     .font(.system(size: 14 * factor, weight: .semibold))
                     .foregroundStyle(.orange)
-                    .padding(.horizontal, 13)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .frame(maxWidth: .infinity)
                     .frame(height: 49)
                     .background(.regularMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(.orange.opacity(0.45)))
@@ -477,7 +483,9 @@ struct NotesHomeView: View {
                 Label("Ghi chú mới", systemImage: "square.and.pencil")
                     .font(.system(size: 14 * factor, weight: .semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 13)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .frame(maxWidth: .infinity)
                     .frame(height: 49)
                     .background(.orange, in: Capsule())
             }
@@ -502,9 +510,7 @@ struct NotesHomeView: View {
     }
 
     private func beginSelection(_ id: UUID) {
-        if !selecting {
-            withAnimation(.easeInOut(duration: 0.18)) { selecting = true }
-        }
+        if !selecting { selecting = true }
         selectedIDs.insert(id)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
@@ -523,6 +529,27 @@ struct NotesHomeView: View {
     private func endSelection() {
         selectedIDs.removeAll()
         selecting = false
+        showBulkActionSheet = false
+    }
+
+    // The bottom actions panel completes its operation without hiding itself early.
+    // Its onDismiss closes multi-select once; dismissing without acting keeps selections.
+    private func performFromBulkSheet(_ operation: BulkSheetOperation) {
+        let ids = selectedIDs
+        guard !ids.isEmpty else { return }
+        withAccessForSelected {
+            switch operation {
+            case .pin(let pinned): store.pinMany(ids, pinned: pinned)
+            case .lock(let locked): store.lockMany(ids, locked: locked)
+            case .label(let id): store.labelMany(ids, labelID: id)
+            case .archive(let archived): store.archiveMany(ids, archived: archived)
+            case .trash: store.trashMany(ids)
+            case .restore: store.restoreMany(ids)
+            case .erase: store.deleteForeverMany(ids)
+            }
+            finishSelectionAfterSheet = true
+            showBulkActionSheet = false
+        }
     }
 
     private func withAccess(for note: MemoNote, perform: @escaping () -> Void) {
@@ -547,5 +574,115 @@ struct NotesHomeView: View {
             action(ids)
             endSelection()
         }
+    }
+}
+
+
+// MARK: - Stable combined actions panel
+
+private enum BulkSheetOperation {
+    case pin(Bool)
+    case lock(Bool)
+    case label(UUID?)
+    case archive(Bool)
+    case trash
+    case restore
+    case erase
+}
+
+private struct BulkActionsSheet: View {
+    let count: Int
+    let scope: NoteScope
+    let labels: [MemoLabel]
+    let onAction: (BulkSheetOperation) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDestructive = false
+
+    private var inTrash: Bool { scope == .trash }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if inTrash {
+                    Section("Thùng rác") {
+                        Button { onAction(.restore) } label: {
+                            Label("Khôi phục", systemImage: "arrow.uturn.backward")
+                        }
+                    }
+                } else {
+                    Section("Ghim") {
+                        Button { onAction(.pin(true)) } label: {
+                            Label("Ghim lên đầu", systemImage: "pin.fill")
+                        }
+                        Button { onAction(.pin(false)) } label: {
+                            Label("Bỏ ghim", systemImage: "pin.slash")
+                        }
+                    }
+                    Section("Bảo vệ") {
+                        Button { onAction(.lock(true)) } label: {
+                            Label("Khóa ghi chú", systemImage: "lock.fill")
+                        }
+                        Button { onAction(.lock(false)) } label: {
+                            Label("Bỏ khóa ghi chú", systemImage: "lock.open")
+                        }
+                    }
+                    Section("Phân loại") {
+                        NavigationLink {
+                            List {
+                                Button { onAction(.label(nil)) } label: {
+                                    Label("Không có nhãn", systemImage: "tag.slash")
+                                }
+                                ForEach(labels) { label in
+                                    Button { onAction(.label(label.id)) } label: {
+                                        HStack(spacing: 10) {
+                                            Circle().fill(label.color.background)
+                                                .frame(width: 18, height: 18)
+                                            Text(label.name)
+                                        }
+                                    }
+                                }
+                            }
+                            .navigationTitle("Chọn nhãn")
+                        } label: {
+                            Label("Đặt nhãn", systemImage: "tag")
+                        }
+                        Button {
+                            onAction(.archive(scope != .archived))
+                        } label: {
+                            Label(scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ",
+                                  systemImage: scope == .archived ? "tray.and.arrow.up" : "archivebox")
+                        }
+                    }
+                }
+                Section {
+                    Button(role: .destructive) { confirmDestructive = true } label: {
+                        Label(inTrash ? "Xóa vĩnh viễn" : "Chuyển vào thùng rác",
+                              systemImage: inTrash ? "trash.slash" : "trash")
+                    }
+                }
+            }
+            .navigationTitle("Thao tác với \(count) ghi chú")
+            .navigationBarTitleDisplayMode(.inline)
+            .tint(.orange)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Đóng") { dismiss() }
+                }
+            }
+            .confirmationDialog(
+                inTrash ? "Xóa vĩnh viễn \(count) ghi chú?" : "Chuyển \(count) ghi chú vào thùng rác?",
+                isPresented: $confirmDestructive,
+                titleVisibility: .visible
+            ) {
+                Button(inTrash ? "Xóa vĩnh viễn" : "Chuyển vào thùng rác", role: .destructive) {
+                    onAction(inTrash ? .erase : .trash)
+                }
+            } message: {
+                Text(inTrash ? "Thao tác này không thể hoàn tác." : "Bạn có thể khôi phục ghi chú từ Thùng rác.")
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }

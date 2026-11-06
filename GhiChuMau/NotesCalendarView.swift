@@ -87,10 +87,20 @@ struct NotesCalendarView: View {
                     .padding(.top, 10)
 
                     if selectedNotes.isEmpty {
-                        Text("Không có ghi chú trong ngày này")
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 35)
+                        VStack(spacing: 9) {
+                            Image(systemName: "calendar.badge.exclamationmark")
+                                .font(.system(size: 29, weight: .light))
+                                .foregroundStyle(.orange.opacity(0.65))
+                            Text("Không có ghi chú trong ngày này")
+                                .font(.system(size: 15 * factor, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            Text("Chọn ngày khác để xem ghi chú hoặc lời nhắc.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 34)
                     } else {
                         LazyVStack(spacing: 10) {
                             ForEach(selectedNotes) { note in

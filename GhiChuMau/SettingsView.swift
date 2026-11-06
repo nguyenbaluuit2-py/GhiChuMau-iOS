@@ -96,6 +96,8 @@ struct SettingsView: View {
                                 .font(size: CGFloat(noteTextSize * uiTextScale)))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .padding(12)
+                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                     .padding(.vertical, 6)
 
                     Text("Cỡ chữ giao diện áp dụng cho các mục trong Ghi Chú Màu; cỡ chữ ghi chú và phông chữ áp dụng cho nội dung, checklist và thẻ xem trước.")
@@ -136,7 +138,7 @@ struct SettingsView: View {
 
                 Section("Thông tin") {
                     LabeledContent("Ghi chú", value: "\(store.notes.filter { $0.deletedAt == nil }.count)")
-                    LabeledContent("Phiên bản", value: "1.3")
+                    LabeledContent("Phiên bản", value: "1.4.2")
                     Text("Ghi Chú Màu là ứng dụng độc lập lấy cảm hứng từ cách tổ chức ghi chú màu. Không liên kết với WeNote.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

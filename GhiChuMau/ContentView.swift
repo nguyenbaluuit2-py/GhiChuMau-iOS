@@ -40,7 +40,7 @@ struct ContentView: View {
             Spacer()
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 62))
-                .foregroundStyle(.blue)
+                .foregroundStyle(.orange)
             Text("Ghi Chú Màu")
                 .font(.largeTitle.bold())
             Text("Xác thực để xem ghi chú của bạn")
@@ -54,6 +54,7 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(.orange)
             .disabled(isAuthenticating)
             .padding(.horizontal, 56)
             Spacer()

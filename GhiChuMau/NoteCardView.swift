@@ -3,6 +3,7 @@ import SwiftUI
 struct NoteCardView: View {
     let note: MemoNote
     var compact: Bool = false
+    var showPin: Bool = true
 
     @AppStorage("uiTextScale") private var uiTextScale = 1.0
     @AppStorage("noteTextSize") private var noteTextSize = 17.0
@@ -24,7 +25,7 @@ struct NoteCardView: View {
                     .foregroundStyle(.black.opacity(0.84))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if note.isPinned {
+                if note.isPinned && showPin {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 12 * sizeScale))
                         .foregroundStyle(.black.opacity(0.55))
@@ -59,17 +60,18 @@ struct NoteCardView: View {
                     if note.reminderAt != nil { Image(systemName: "alarm") }
                     Image(systemName: "calendar.badge.plus")
                     Text("Tạo: \(NoteDateText.dateTime(note.createdAt))")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.78)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
                 }
                 HStack(spacing: 4) {
                     Image(systemName: "clock.arrow.circlepath")
                     Text("Sửa: \(NoteDateText.dateTime(note.modifiedAt))")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.78)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
                 }
             }
-            .font(.system(size: 11.5 * sizeScale))
+            // Keep timestamps readable even at the largest global UI text size.
+            .font(.system(size: 11.5 * min(sizeScale, 1.12)))
             .foregroundStyle(.black.opacity(0.54))
         }
         .padding(13)
