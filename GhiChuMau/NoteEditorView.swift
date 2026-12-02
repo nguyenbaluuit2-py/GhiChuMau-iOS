@@ -10,6 +10,7 @@ struct NoteEditorView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var skipSaveOnExit = false
     @State private var showPermanentDelete = false
+    @State private var measuredTextHeight: CGFloat = 0
     @State private var isNewDraft: Bool
     @State private var needsReauthentication = false
     @State private var isReauthenticating = false
@@ -34,8 +35,9 @@ struct NoteEditorView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         TextField("Tiêu đề", text: $draft.title)
-                            .font(selectedFont.font(size: CGFloat(noteTextSize + 8) * factor, bold: true))
+                            .font(selectedFont.font(size: min(CGFloat(noteTextSize) + 7, 32) * factor, bold: true))
                             .textInputAutocapitalization(.sentences)
+                            .foregroundStyle(Color.black)
                             .disabled(isInTrash)
                             .focused($focusedField, equals: .title)
 
@@ -63,28 +65,28 @@ struct NoteEditorView: View {
                             Label("Lưu cuối: \(NoteDateText.dateTime(store.find(draft.id)?.modifiedAt ?? draft.modifiedAt))", systemImage: "clock.arrow.circlepath")
                             if isNewDraft && !draft.hasMeaningfulContent {
                                 Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
-                            } else {
-                                Label("Tự động lưu khi chỉnh sửa", systemImage: "checkmark.circle")
                             }
                             if draft.isLocked {
                                 Label("Đã khóa: sẽ yêu cầu Face ID hoặc mật mã khi mở lại", systemImage: "lock.fill")
                             }
                         }
-                        .font(.system(size: 12 * factor))
+                        .font(GCMDesign.supporting(factor))
                         .foregroundStyle(.black.opacity(0.53))
                     }
-                    .padding(20)
+                    .padding(GCMDesign.pageInset)
                     .frame(minHeight: proxy.size.height - 6, alignment: .top)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .background(draft.color.background.ignoresSafeArea())
             }
-            .tint(.orange)
+            .tint(GCMDesign.accent)
             .safeAreaInset(edge: .bottom) {
                 editorTools
             }
             .navigationTitle(isInTrash ? "Thùng rác" :
-                (draft.kind == .checklist ? "Chỉnh sửa danh sách" : "Chỉnh sửa ghi chú"))
+                (draft.kind == .checklist
+                    ? (isNewDraft ? "Danh sách mới" : "Chỉnh sửa danh sách")
+                    : (isNewDraft ? "Ghi chú mới" : "Chỉnh sửa ghi chú")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -124,8 +126,9 @@ struct NoteEditorView: View {
                                 Label("Chuyển vào thùng rác", systemImage: "trash")
                             }
                         } label: {
-                            Image(systemName: "ellipsis.circle")
+                            GCMToolbarSymbol(symbol: "ellipsis.circle")
                         }
+                        .accessibilityLabel("Tùy chọn ghi chú")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -208,24 +211,47 @@ struct NoteEditorView: View {
         max(350, screenHeight - 325)
     }
 
+    // One scroll surface for long notes: the text view grows with its content,
+    // leaving the outer ScrollView to manage scrolling and the keyboard.
     @ViewBuilder
     private func textEditorSection(totalHeight: CGFloat) -> some View {
+        let font = selectedFont.font(size: CGFloat(noteTextSize) * factor)
         let targetHeight = editorAreaHeight(for: totalHeight)
         ZStack(alignment: .topLeading) {
+            Text(draft.body.isEmpty ? " " : draft.body + "\n")
+                .font(font)
+                .foregroundStyle(.clear)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 12)
+                .background(
+                    GeometryReader { geometry in
+                        Color.clear.preference(key: EditorTextHeightKey.self, value: geometry.size.height)
+                    }
+                )
+                .hidden()
+                .allowsHitTesting(false)
+
             if draft.body.isEmpty {
                 Text("Viết nội dung ghi chú...")
-                    .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
+                    .font(font)
                     .foregroundStyle(.black.opacity(0.38))
                     .padding(.top, 8)
                     .padding(.leading, 5)
                     .allowsHitTesting(false)
             }
             TextEditor(text: $draft.body)
-                .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
+                .font(font)
+                .foregroundColor(.black)
                 .scrollContentBackground(.hidden)
-                .frame(minHeight: targetHeight, alignment: .top)
+                .scrollDisabled(true)
+                .frame(height: max(targetHeight, measuredTextHeight + 30), alignment: .top)
                 .focused($focusedField, equals: .body)
                 .disabled(isInTrash)
+        }
+        .onPreferenceChange(EditorTextHeightKey.self) { height in
+            if abs(height - measuredTextHeight) > 1 { measuredTextHeight = height }
         }
         .contentShape(Rectangle())
     }
@@ -258,7 +284,7 @@ struct NoteEditorView: View {
             if !filled.isEmpty {
                 HStack {
                     Label("Đã xong \(done)/\(filled.count)", systemImage: "checklist")
-                        .font(.system(size: 14 * factor, weight: .medium))
+                        .font(GCMDesign.control(factor))
                         .foregroundStyle(.black.opacity(0.55))
                     Spacer()
                     if done > 0 && !isInTrash {
@@ -283,7 +309,7 @@ struct NoteEditorView: View {
                     TextField("Việc cần làm", text: $item.text, axis: .vertical)
                         .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
                         .strikethrough(item.isDone)
-                        .foregroundStyle(item.isDone ? .secondary : .primary)
+                        .foregroundStyle(item.isDone ? Color.black.opacity(0.52) : Color.black)
                     Button {
                         draft.items.removeAll { $0.id == item.id }
                     } label: {
@@ -304,6 +330,7 @@ struct NoteEditorView: View {
                     .contentShape(Rectangle())
             }
             .padding(.top, 4)
+            .font(GCMDesign.control(factor))
         }
         .disabled(isInTrash)
     }
@@ -341,9 +368,9 @@ struct NoteEditorView: View {
     }
 
     private var editorTools: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     ForEach(NoteColor.allCases) { color in
                         Button { draft.color = color } label: {
                             Circle()
@@ -398,20 +425,14 @@ struct NoteEditorView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "textformat.size")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    GCMToolbarSymbol(symbol: "textformat.size")
                 }
                 .accessibilityLabel("Cỡ chữ và phông chữ")
                 if draft.reminderAt == nil {
                     Button {
                         draft.reminderAt = Date().addingTimeInterval(3600)
                     } label: {
-                        Image(systemName: "alarm")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        GCMToolbarSymbol(symbol: "alarm")
                     }
                     .accessibilityLabel("Thêm nhắc nhở")
                 } else {
@@ -422,18 +443,12 @@ struct NoteEditorView: View {
                         ), in: Date()..., displayedComponents: [.date, .hourAndMinute])
                         Button("Bỏ nhắc nhở", role: .destructive) { draft.reminderAt = nil }
                     } label: {
-                        Image(systemName: "alarm.fill")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        GCMToolbarSymbol(symbol: "alarm.fill")
                     }
                     .accessibilityLabel("Sửa nhắc nhở")
                 }
                 PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                    Image(systemName: "photo.on.rectangle")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    GCMToolbarSymbol(symbol: "photo.on.rectangle")
                 }
                 .accessibilityLabel("Thêm ảnh")
             }
@@ -441,7 +456,8 @@ struct NoteEditorView: View {
             .padding(.bottom, 7)
         }
         .padding(.top, 10)
-        .background(.regularMaterial)
+        .background(GCMDesign.surface)
+        .overlay(alignment: .top) { GCMDesign.hairline.frame(height: 1) }
         .disabled(isInTrash)
     }
 
@@ -454,4 +470,11 @@ struct NoteEditorView: View {
 private enum EditorFocusField: Hashable {
     case title
     case body
+}
+
+private struct EditorTextHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
 }

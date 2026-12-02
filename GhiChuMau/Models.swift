@@ -64,11 +64,16 @@ enum NoteFontChoice: String, CaseIterable, Identifiable {
 }
 
 enum NoteDateText {
-    static func dateTime(_ date: Date) -> String {
+    // Shared read-only formatter avoids allocating two DateFormatters per note card.
+    private static let dateTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "vi_VN")
         formatter.dateFormat = "dd/MM/yyyy HH:mm"
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    static func dateTime(_ date: Date) -> String {
+        dateTimeFormatter.string(from: date)
     }
 }
 

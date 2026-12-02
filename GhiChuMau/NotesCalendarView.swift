@@ -37,15 +37,17 @@ struct NotesCalendarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Button { changeMonth(-1) } label: {
-                            Image(systemName: "chevron.left").frame(width: 38, height: 38)
+                        GCMIconAction(symbol: "chevron.left", label: "Tháng trước") {
+                            changeMonth(-1)
                         }
                         Spacer()
                         Text(displayMonth.formatted(.dateTime.month(.wide).year()).capitalized)
-                            .font(.system(size: 19 * factor, weight: .bold))
+                            .font(GCMDesign.sectionTitle(factor))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
-                        Button { changeMonth(1) } label: {
-                            Image(systemName: "chevron.right").frame(width: 38, height: 38)
+                        GCMIconAction(symbol: "chevron.right", label: "Tháng sau") {
+                            changeMonth(1)
                         }
                     }
                     .padding(.horizontal, 4)
@@ -63,7 +65,8 @@ struct NotesCalendarView: View {
                         }
                     }
                     .padding(14)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                    .background(GCMDesign.surface,
+                                in: RoundedRectangle(cornerRadius: GCMDesign.cardRadius))
 
                     HStack(spacing: 7) {
                         Circle()
@@ -77,30 +80,20 @@ struct NotesCalendarView: View {
 
                     HStack {
                         Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month()))
-                            .font(.system(size: 19 * factor, weight: .bold))
+                            .font(GCMDesign.sectionTitle(factor))
                         Spacer()
                         Button("Hôm nay") {
                             selectedDate = Date()
                             displayMonth = Date()
                         }
+                        .frame(minHeight: 44)
                     }
                     .padding(.top, 10)
 
                     if selectedNotes.isEmpty {
-                        VStack(spacing: 9) {
-                            Image(systemName: "calendar.badge.exclamationmark")
-                                .font(.system(size: 29, weight: .light))
-                                .foregroundStyle(.orange.opacity(0.65))
-                            Text("Không có ghi chú trong ngày này")
-                                .font(.system(size: 15 * factor, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            Text("Chọn ngày khác để xem ghi chú hoặc lời nhắc.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, 34)
+                        GCMEmptyMessage(symbol: "calendar.badge.exclamationmark",
+                                        title: "Không có ghi chú trong ngày này",
+                                        detail: "Chọn ngày khác để xem ghi chú hoặc lời nhắc.")
                     } else {
                         LazyVStack(spacing: 10) {
                             ForEach(selectedNotes) { note in
@@ -112,9 +105,10 @@ struct NotesCalendarView: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(GCMDesign.pageInset)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(GCMDesign.canvas)
+            .tint(GCMDesign.accent)
             .navigationTitle("Lịch ghi chú")
             .sheet(item: $openedNote) { note in
                 NoteEditorView(note: note)
@@ -146,9 +140,13 @@ struct NotesCalendarView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 48)
-            .background(selected ? Color.orange : (today ? Color.orange.opacity(0.10) : .clear), in: RoundedRectangle(cornerRadius: 11))
+            .background(selected ? GCMDesign.accent : (today ? GCMDesign.accent.opacity(0.10) : .clear),
+                        in: RoundedRectangle(cornerRadius: 13))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month().year()))
+        .accessibilityValue("\(hasNote ? "Có ghi chú hoặc nhắc nhở. " : "")\(selected ? "Đang chọn. " : "")\(today ? "Hôm nay." : "")")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func open(_ note: MemoNote) {

@@ -20,19 +20,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Quyền riêng tư") {
+                Section {
                     Toggle(isOn: $appLockEnabled) {
                         Label("Khóa ứng dụng", systemImage: "lock.shield")
                     }
-                    Text("Khóa toàn ứng dụng dùng Face ID, Touch ID hoặc mật mã iPhone. Từng ghi chú cũng có thể khóa riêng qua nút •••.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("Khóa ghi chú ngăn xem nội dung qua giao diện; không phải mã hóa riêng từng ghi chú. Tệp JSON sao lưu không được mã hóa.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Quyền riêng tư")
+                } footer: {
+                    Text("Dùng Face ID hoặc mật mã iPhone. Khóa ghi chú chỉ hạn chế truy cập qua giao diện, không mã hóa riêng nội dung hay bản sao lưu JSON.")
                 }
 
-                Section("Sao lưu và khôi phục") {
+                Section {
                     Button {
                         do {
                             backupURL = try store.exportBackup()
@@ -54,11 +52,13 @@ struct SettingsView: View {
                     } label: {
                         Label("Khôi phục từ bản sao lưu", systemImage: "arrow.clockwise.icloud")
                     }
-                    Text("Tệp sao lưu gồm ghi chú, nhãn và hình ảnh, kể cả nội dung ghi chú đã khóa. JSON không mã hóa, hãy lưu tại nơi an toàn.")
-                        .font(.caption).foregroundStyle(.secondary)
+                } header: {
+                    Text("Sao lưu và khôi phục")
+                } footer: {
+                    Text("JSON gồm ghi chú, nhãn và ảnh, kể cả ghi chú đã khóa. Tệp không được mã hóa; hãy lưu ở nơi an toàn.")
                 }
 
-                Section("Giao diện và chữ viết") {
+                Section {
                     Toggle(isOn: $gridMode) {
                         Label("Hiển thị ghi chú dạng lưới", systemImage: "square.grid.2x2")
                     }
@@ -96,13 +96,15 @@ struct SettingsView: View {
                                 .font(size: CGFloat(noteTextSize * uiTextScale)))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(12)
-                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                    .padding(GCMDesign.pageInset)
+                    .background(GCMDesign.subduedSurface,
+                                in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius))
                     .padding(.vertical, 6)
 
-                    Text("Cỡ chữ giao diện áp dụng cho các mục trong Ghi Chú Màu; cỡ chữ ghi chú và phông chữ áp dụng cho nội dung, checklist và thẻ xem trước.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Giao diện và chữ viết")
+                } footer: {
+                    Text("Cỡ chữ giao diện áp dụng cho các mục. Cỡ chữ nội dung và phông chữ áp dụng cho ghi chú, checklist và thẻ xem trước.")
                 }
 
                 Section("Quản lý nhãn") {
@@ -132,19 +134,25 @@ struct SettingsView: View {
                                 Image(systemName: "trash").foregroundStyle(.red)
                             }
                             .buttonStyle(.borderless)
+                            .frame(width: GCMDesign.touchSize, height: GCMDesign.touchSize)
+                            .accessibilityLabel("Xóa nhãn \(label.name)")
                         }
                     }
                 }
 
-                Section("Thông tin") {
+                Section {
                     LabeledContent("Ghi chú", value: "\(store.notes.filter { $0.deletedAt == nil }.count)")
                     LabeledContent("Phiên bản", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Không xác định")
-                    Text("Ghi Chú Màu là ứng dụng độc lập lấy cảm hứng từ cách tổ chức ghi chú màu. Không liên kết với WeNote.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Thông tin")
+                } footer: {
+                    Text("Ghi Chú Màu là ứng dụng độc lập, không liên kết với WeNote.")
                 }
             }
             .font(.system(size: CGFloat(16 * uiTextScale)))
+            .tint(GCMDesign.accent)
+            .scrollContentBackground(.hidden)
+            .background(GCMDesign.canvas)
             .navigationTitle("Cài đặt")
             .alert("Thông báo", isPresented: $showingStatus) {
                 Button("Đóng", role: .cancel) { }

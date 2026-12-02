@@ -21,7 +21,7 @@ struct ContentView: View {
                     SettingsView()
                         .tabItem { Label("Cài đặt", systemImage: "gearshape") }
                 }
-                .tint(.orange)
+                .tint(GCMDesign.accent)
             }
         }
         .onAppear { if appLockEnabled { authenticate() } }

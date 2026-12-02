@@ -41,6 +41,10 @@
 			isa = PBXBuildFile;
 			fileRef = 000000000000000000000009 /* SettingsView.swift */;
 		};
+		00000000000000000000001F /* GCMDesignSystem.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000002F /* GCMDesignSystem.swift */;
+		};
 		000000000000000000000019 /* Assets.xcassets in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = 00000000000000000000000A /* Assets.xcassets */;
@@ -99,6 +103,12 @@
 			path = SettingsView.swift;
 			sourceTree = "<group>";
 		};
+		00000000000000000000002F /* GCMDesignSystem.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GCMDesignSystem.swift;
+			sourceTree = "<group>";
+		};
 		00000000000000000000000A /* Assets.xcassets */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = folder.assetcatalog;
@@ -138,6 +148,7 @@
 				000000000000000000000016 /* NoteEditorView.swift in Sources */,
 				000000000000000000000017 /* NotesCalendarView.swift in Sources */,
 				000000000000000000000018 /* SettingsView.swift in Sources */,
+				00000000000000000000001F /* GCMDesignSystem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -169,6 +180,7 @@
 				000000000000000000000007 /* NoteEditorView.swift */,
 				000000000000000000000008 /* NotesCalendarView.swift */,
 				000000000000000000000009 /* SettingsView.swift */,
+				00000000000000000000002F /* GCMDesignSystem.swift */,
 				00000000000000000000000A /* Assets.xcassets */,
 				00000000000000000000000B /* Info.plist */,
 			);
@@ -260,13 +272,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 12;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GhiChuMau/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.4.7;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.GhiChuMau;
+				MARKETING_VERSION = 1.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ghichumau.notes;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -280,13 +292,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 12;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GhiChuMau/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.4.7;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.GhiChuMau;
+				MARKETING_VERSION = 1.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ghichumau.notes;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;

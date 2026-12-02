@@ -1,0 +1,25 @@
+{
+  "engine": "adapter-fallback",
+  "platform": "mobile",
+  "rules_available": 26,
+  "files_scanned": 9,
+  "leads": [
+    {
+      "file": "/mnt/data/work_148/GhiChuMau/NoteEditorView.swift",
+      "line": 81,
+      "rule": "safe-area-off",
+      "excerpt": ".background(draft.color.background.ignoresSafeArea())",
+      "note": "Verify only intended backgrounds extend into safe areas."
+    },
+    {
+      "file": "/mnt/data/work_148/GhiChuMau/NoteEditorView.swift",
+      "line": 194,
+      "rule": "safe-area-off",
+      "excerpt": ".background(Color(uiColor: .systemBackground).ignoresSafeArea())",
+      "note": "Verify only intended backgrounds extend into safe areas."
+    }
+  ],
+  "skipped": [],
+  "errors": [],
+  "limitations": "Static regex leads only. Not the upstream detector. No runtime, no full rule parity. Verify hits manually."
+}

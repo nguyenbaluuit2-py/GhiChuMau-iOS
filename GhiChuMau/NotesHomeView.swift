@@ -31,6 +31,42 @@ struct NotesHomeView: View {
 
     private var factor: CGFloat { CGFloat(uiTextScale) }
 
+    // Keep the empty state truthful for each filter; Trash does not show create buttons.
+    private var emptyStateTitle: String {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Không tìm thấy ghi chú" }
+        switch scope {
+        case .all: return "Chưa có ghi chú"
+        case .pinned: return "Chưa có ghi chú được ghim"
+        case .archived: return "Chưa có ghi chú lưu trữ"
+        case .trash: return "Thùng rác trống"
+        case .label: return "Chưa có ghi chú trong nhãn này"
+        }
+    }
+
+    private var emptyStateSymbol: String {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "magnifyingglass" }
+        switch scope {
+        case .all: return "note.text.badge.plus"
+        case .pinned: return "pin"
+        case .archived: return "archivebox"
+        case .trash: return "trash"
+        case .label: return "tag"
+        }
+    }
+
+    private var emptyStateDescription: String {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Hãy thử từ khóa khác. Nội dung ghi chú đã khóa không xuất hiện trong tìm kiếm."
+        }
+        switch scope {
+        case .all: return "Chọn Ghi chú mới hoặc Việc cần làm để bắt đầu."
+        case .pinned: return "Bạn có thể ghim ghi chú từ nút Thao tác."
+        case .archived: return "Các ghi chú được lưu trữ sẽ xuất hiện tại đây."
+        case .trash: return "Ghi chú đã chuyển vào thùng rác sẽ xuất hiện tại đây."
+        case .label: return "Chọn Ghi chú mới hoặc Việc cần làm để thêm vào nhãn đang mở."
+        }
+    }
+
     private var visible: [MemoNote] {
         store.notes.filter { note in
             let inScope: Bool
@@ -65,12 +101,9 @@ struct NotesHomeView: View {
                 listOptions
 
                 if visible.isEmpty {
-                    ContentUnavailableView(
-                        query.isEmpty ? "Chưa có ghi chú" : "Không tìm thấy ghi chú",
-                        systemImage: query.isEmpty ? "note.text.badge.plus" : "magnifyingglass",
-                        description: Text(query.isEmpty ? "Bấm Ghi chú mới hoặc Việc cần làm để bắt đầu." :
-                                            "Có thể tìm tiếng Việt không dấu. Nội dung ghi chú đã khóa được ẩn.")
-                    )
+                    GCMEmptyMessage(symbol: emptyStateSymbol,
+                                    title: emptyStateTitle,
+                                    detail: emptyStateDescription)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
@@ -82,12 +115,12 @@ struct NotesHomeView: View {
                                 noteTile(note)
                             }
                         }
-                        .padding(14)
+                        .padding(GCMDesign.pageInset)
                     }
                     .scrollDismissesKeyboard(.interactively)
                 }
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(GCMDesign.canvas)
             .safeAreaInset(edge: .bottom) {
                 if selecting {
                     selectionBottomControls
@@ -164,16 +197,15 @@ struct NotesHomeView: View {
         VStack(spacing: 0) {
             if selecting {
                 HStack(spacing: 10) {
-                    Button { endSelection() } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
+                    GCMIconAction(symbol: "xmark.circle.fill", label: "Thoát chọn nhiều") {
+                        endSelection()
                     }
-                    .accessibilityLabel("Thoát chọn nhiều")
                     Text("Đã chọn \(selectedIDs.count)")
-                        .font(.system(size: 20 * factor, weight: .bold, design: .rounded))
+                        .font(GCMDesign.sectionTitle(factor))
                     Spacer()
                     Button("Xong") { endSelection() }
                         .font(.system(size: 15 * factor, weight: .semibold))
+                        .frame(minHeight: 44)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
@@ -186,41 +218,27 @@ struct NotesHomeView: View {
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "note.text")
-                        .font(.system(size: 23 * factor))
-                        .foregroundStyle(.orange)
+                        .font(.system(size: 23 * factor, weight: .semibold))
+                        .foregroundStyle(GCMDesign.accent)
                     Text("Ghi Chú Màu")
-                        .font(.system(size: 24 * factor, weight: .bold, design: .rounded))
+                        .font(GCMDesign.title(factor))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 3)
-                    Button { gridMode.toggle() } label: {
-                        Image(systemName: gridMode ? "list.bullet" : "square.grid.2x2")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                    GCMIconAction(symbol: gridMode ? "list.bullet" : "square.grid.2x2",
+                                  label: gridMode ? "Xem dạng danh sách" : "Xem dạng lưới") {
+                        gridMode.toggle()
                     }
-                    .accessibilityLabel(gridMode ? "Xem dạng danh sách" : "Xem dạng lưới")
                     if !visible.isEmpty {
-                        Button {
+                        GCMIconAction(symbol: "checkmark.circle", label: "Chọn nhiều ghi chú") {
                             dismissKeyboard()
                             selecting = true
-                        } label: {
-                            Image(systemName: "checkmark.circle")
-                                .font(.title3)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
                         }
-                        .accessibilityLabel("Chọn nhiều ghi chú")
                     }
-                    Button {
+                    GCMIconAction(symbol: "ellipsis.circle", label: "Menu ghi chú") {
                         dismissKeyboard()
                         utilityPopup = .more
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
                     }
                     .homePopupAnchor(.more)
-                    .accessibilityLabel("Menu ghi chú")
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
@@ -302,17 +320,10 @@ struct NotesHomeView: View {
     private func selectionButton(_ symbol: String, label: String, anchor: HomePopupAnchor,
                                  destructive: Bool = false,
                                  action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(selectedIDs.isEmpty ? Color.gray : (destructive ? Color.red : Color.orange))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .homePopupAnchor(anchor)
-        .buttonStyle(QuietTapStyle())
-        .accessibilityLabel(label)
-        .disabled(selectedIDs.isEmpty)
+        GCMSelectionAction(symbol: symbol, label: label,
+                           destructive: destructive,
+                           isEnabled: !selectedIDs.isEmpty, action: action)
+            .homePopupAnchor(anchor)
     }
 
     // The floating circular button is OUTSIDE and ABOVE the footer bar.
@@ -326,7 +337,7 @@ struct NotesHomeView: View {
                         .font(.system(size: 23, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 53, height: 53)
-                        .background(Color.orange, in: Circle())
+                        .background(GCMDesign.accent, in: Circle())
                         .contentShape(Circle())
                         .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
                 }
@@ -354,8 +365,8 @@ struct NotesHomeView: View {
             }
             .padding(.horizontal, 20)
             .frame(height: 50)
-            .background(Color(uiColor: .systemGroupedBackground))
-            .overlay(alignment: .top) { Divider() }
+            .background(GCMDesign.canvas)
+            .overlay(alignment: .top) { GCMDesign.hairline.frame(height: 1) }
         }
     }
 
@@ -380,7 +391,7 @@ struct NotesHomeView: View {
                 ScrollView {
                     VStack(spacing: 0) { bulkPopupRows }
                 }
-                .frame(height: min(CGFloat(store.labels.count + 1) * 47, 329))
+                .frame(height: min(CGFloat(store.labels.count + 1) * 50, 260))
             } else {
                 VStack(spacing: 0) { bulkPopupRows }
             }
@@ -463,23 +474,8 @@ struct NotesHomeView: View {
     private func popupRow(_ title: String, icon: String,
                           destructive: Bool = false,
                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 24)
-                Text(title)
-                    .font(.system(size: 15, weight: .medium))
-                    .lineLimit(2)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(destructive ? Color.red : Color.primary)
-            .padding(.horizontal, 15)
-            .frame(minHeight: 47)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(QuietTapStyle())
-        .overlay(alignment: .bottom) { Divider().padding(.leading, 49) }
+        GCMPopupRow(title: title, symbol: icon,
+                    destructive: destructive, action: action)
     }
 
 
@@ -492,7 +488,7 @@ struct NotesHomeView: View {
                         .onTapGesture { self.utilityPopup = nil }
                     utilityPopupCard(utilityPopup)
                         .position(popupPosition(
-                            size: CGSize(width: 283, height: utilityPopup == .more ? 234 : 187),
+                            size: CGSize(width: 283, height: utilityPopup == .more ? 246 : 196),
                             anchor: popupAnchors[utilityPopup == .more ? .more : .sort],
                             in: geometry,
                             preferAbove: false
@@ -531,13 +527,13 @@ struct NotesHomeView: View {
         let header: CGFloat = 46
         switch bulkPopupPage {
         case .main:
-            return header + (scope == .trash ? 2 : 5) * 47
+            return header + (scope == .trash ? 2 : 5) * 50
         case .pin, .lock:
-            return header + 2 * 47
+            return header + 2 * 50
         case .labels:
-            return header + min(CGFloat(store.labels.count + 1) * 47, 329)
+            return header + min(CGFloat(store.labels.count + 1) * 50, 260)
         case .confirmTrash, .confirmErase:
-            return header + 54 + 2 * 47
+            return header + 54 + 2 * 50
         }
     }
 
@@ -584,14 +580,15 @@ struct NotesHomeView: View {
                 .foregroundStyle(.secondary)
             Spacer()
             if selecting {
-                Button(!selectedIDs.isEmpty && selectedIDs.count == visible.count ? "Bỏ chọn" : "Chọn tất cả") {
-                    if !selectedIDs.isEmpty && selectedIDs.count == visible.count {
-                        endSelection()
-                    } else {
-                        selectedIDs = Set(visible.map(\.id))
-                    }
+                if selectedIDs.count == visible.count {
+                    Text("Đã chọn tất cả")
+                        .font(.system(size: 13 * factor))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button("Chọn tất cả") { selectedIDs = Set(visible.map(\.id)) }
+                        .font(.system(size: 13 * factor))
+                        .frame(minHeight: 44)
                 }
-                .font(.system(size: 13 * factor))
             } else {
                 Button {
                     dismissKeyboard()
@@ -602,10 +599,11 @@ struct NotesHomeView: View {
                 }
                 .homePopupAnchor(.sort)
                 .accessibilityLabel("Sắp xếp ghi chú")
+                .frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 1)
+        .padding(.horizontal, GCMDesign.pageInset)
+        .padding(.top, 2)
         .padding(.bottom, 7)
         .buttonStyle(QuietTapStyle())
     }
@@ -619,14 +617,19 @@ struct NotesHomeView: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($searchFocused)
+                .onSubmit { dismissKeyboard() }
             if !query.isEmpty {
                 Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Xóa nội dung tìm kiếm")
             }
         }
         .padding(11)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(GCMDesign.surface, in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius))
         .padding(.horizontal, 15)
         .padding(.bottom, 12)
         .buttonStyle(QuietTapStyle())
@@ -644,8 +647,11 @@ struct NotesHomeView: View {
                 filterPill("Thùng rác", for: .trash)
                 Button { dismissKeyboard(); showNewLabel = true } label: {
                     Image(systemName: "plus.circle")
-                        .font(.title3).padding(.horizontal, 6)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Thêm nhãn mới")
             }
             .padding(.leading, 15)
             .padding(.trailing, 26)
@@ -656,50 +662,27 @@ struct NotesHomeView: View {
 
     private func filterPill(_ title: String, for target: NoteScope, color: Color? = nil) -> some View {
         let selected = scope == target
-        return Button {
+        return GCMFilterChip(text: title, selected: selected,
+                             fill: color ?? GCMDesign.surface,
+                             pastel: color != nil, scale: factor) {
             dismissKeyboard()
             scope = target
-        } label: {
-            Text(title)
-                .font(.system(size: 14 * factor, weight: selected ? .semibold : .medium))
-                .lineLimit(1)
-                .foregroundStyle(selected ? .white : Color.primary)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 9)
-                .background(selected ? Color.orange : (color ?? Color(uiColor: .secondarySystemGroupedBackground)), in: Capsule())
         }
-        .buttonStyle(QuietTapStyle())
     }
 
     private var createButtons: some View {
         HStack(spacing: 10) {
-            Button { create(.checklist) } label: {
-                Label("Việc cần làm", systemImage: "checklist")
-                    .font(.system(size: 14 * factor, weight: .semibold))
-                    .foregroundStyle(.orange)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 49)
-                    .background(.regularMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.orange.opacity(0.45)))
-            }
-            Button { create(.text) } label: {
-                Label("Ghi chú mới", systemImage: "square.and.pencil")
-                    .font(.system(size: 14 * factor, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 49)
-                    .background(.orange, in: Capsule())
-            }
+            GCMActionCapsule(title: "Việc cần làm", symbol: "checklist",
+                             filled: false, scale: factor) { create(.checklist) }
+            GCMActionCapsule(title: "Ghi chú mới", symbol: "square.and.pencil",
+                             scale: factor) { create(.text) }
         }
         .buttonStyle(QuietTapStyle())
         .padding(.horizontal, 14)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
+        .background(GCMDesign.canvas)
+        .overlay(alignment: .top) { GCMDesign.hairline.frame(height: 1) }
     }
 
     private func create(_ kind: NoteKind) {
@@ -894,10 +877,10 @@ private struct NotesPopupPanel<Content: View>: View {
         }
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.08)))
+        .background(GCMDesign.surface,
+                    in: RoundedRectangle(cornerRadius: GCMDesign.panelRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: GCMDesign.panelRadius, style: .continuous)
+            .strokeBorder(GCMDesign.hairline))
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
     }
 }
