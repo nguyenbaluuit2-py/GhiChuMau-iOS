@@ -1,0 +1,23 @@
+GHI CHU MAU v1.5.0 - BAN VA LOI BUILD 74
+
+Phat hien trong ban v1.5.0 truoc:
+- GhiChuMau.xcodeproj/project.pbxproj co 2 object su dung cung ID
+  00000000000000000000001F.
+- Da doi ID PBXBuildFile 'GCMDesignSystem.swift in Sources' thanh
+  000000000000000000000030, giu nguyen ID XCConfigurationList.
+
+CACH CAP NHAT (CHI 1 FILE):
+1. Tai va giai nen GhiChuMau_v1_5_0_FIX74_BanVa.zip.
+2. Trong GitHub Desktop: Repository -> Show in Explorer.
+3. Sao chep GhiChuMau.xcodeproj/project.pbxproj vao repo, ghi de file cu.
+4. GitHub Desktop -> Commit to main -> Push origin.
+5. GitHub Actions -> Run workflow (tao run moi, khong can Re-run jobs #14).
+6. Neu build thanh cong, tai IPA va ky bang ESign de cai de.
+
+KHONG xoa thu muc GhiChuMau, KHONG xoa du lieu note tren iPhone.
+Bundle ID giu nguyen: com.ghichumau.notes.
+
+DA KIEM TRA: plutil -lint, 38/38 PBX object ID duy nhat,
+phan tich cu phap 10 file Swift, ZIP integrity.
+CHUA KIEM TRA: build voi Xcode/macOS va ky/cai tren iPhone.
+Neu run moi loi, mo job 'Build IPA...' va gui log cua BUOC do.
