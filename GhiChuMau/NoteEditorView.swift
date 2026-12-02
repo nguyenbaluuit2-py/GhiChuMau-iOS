@@ -275,8 +275,11 @@ struct NoteEditorView: View {
                     Button { item.isDone.toggle() } label: {
                         Image(systemName: item.isDone ? "checkmark.square.fill" : "square")
                             .font(.title2)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(item.isDone ? "Đánh dấu chưa xong: \(item.text)" : "Đánh dấu hoàn thành: \(item.text)")
                     TextField("Việc cần làm", text: $item.text, axis: .vertical)
                         .font(selectedFont.font(size: CGFloat(noteTextSize) * factor))
                         .strikethrough(item.isDone)
@@ -286,15 +289,19 @@ struct NoteEditorView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Xóa mục: \(item.text)")
                 }
             }
             Button {
                 draft.items.append(ChecklistItem())
             } label: {
                 Label("Thêm mục", systemImage: "plus.circle.fill")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .padding(.top, 4)
         }
@@ -321,7 +328,10 @@ struct NoteEditorView: View {
                                     .font(.title3)
                                     .foregroundStyle(.white)
                                     .shadow(radius: 2)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
+                            .accessibilityLabel("Gỡ ảnh khỏi ghi chú")
                             .padding(6)
                         }
                     }
@@ -333,7 +343,7 @@ struct NoteEditorView: View {
     private var editorTools: some View {
         VStack(spacing: 9) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(spacing: 4) {
                     ForEach(NoteColor.allCases) { color in
                         Button { draft.color = color } label: {
                             Circle()
@@ -347,13 +357,16 @@ struct NoteEditorView: View {
                                             .foregroundStyle(.black)
                                     }
                                 }
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Màu \(color.title)")
+                        .accessibilityAddTraits(draft.color == color ? .isSelected : [])
                     }
                 }
                 .padding(.horizontal, 16)
             }
-            HStack(spacing: 18) {
+            HStack(spacing: 8) {
                 Menu {
                     Button("Không có nhãn") { draft.labelID = nil }
                     ForEach(store.labels) { label in
@@ -363,7 +376,11 @@ struct NoteEditorView: View {
                     Label(labelTitle, systemImage: "tag")
                         .font(.system(size: 16 * factor))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Nhãn: \(labelTitle)")
                 Spacer(minLength: 0)
                 Menu {
                     Section("Cỡ chữ (áp dụng mọi ghi chú)") {
@@ -381,14 +398,20 @@ struct NoteEditorView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "textformat.size").font(.title3)
+                    Image(systemName: "textformat.size")
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Cỡ chữ và phông chữ")
                 if draft.reminderAt == nil {
                     Button {
                         draft.reminderAt = Date().addingTimeInterval(3600)
                     } label: {
-                        Image(systemName: "alarm").font(.title3)
+                        Image(systemName: "alarm")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Thêm nhắc nhở")
                 } else {
@@ -399,11 +422,18 @@ struct NoteEditorView: View {
                         ), in: Date()..., displayedComponents: [.date, .hourAndMinute])
                         Button("Bỏ nhắc nhở", role: .destructive) { draft.reminderAt = nil }
                     } label: {
-                        Image(systemName: "alarm.fill").font(.title3)
+                        Image(systemName: "alarm.fill")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
+                    .accessibilityLabel("Sửa nhắc nhở")
                 }
                 PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                    Image(systemName: "photo.on.rectangle").font(.title3)
+                    Image(systemName: "photo.on.rectangle")
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Thêm ảnh")
             }

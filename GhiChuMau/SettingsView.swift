@@ -138,7 +138,7 @@ struct SettingsView: View {
 
                 Section("Thông tin") {
                     LabeledContent("Ghi chú", value: "\(store.notes.filter { $0.deletedAt == nil }.count)")
-                    LabeledContent("Phiên bản", value: "1.4.2")
+                    LabeledContent("Phiên bản", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Không xác định")
                     Text("Ghi Chú Màu là ứng dụng độc lập lấy cảm hứng từ cách tổ chức ghi chú màu. Không liên kết với WeNote.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

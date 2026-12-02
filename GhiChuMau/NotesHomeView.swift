@@ -154,6 +154,8 @@ struct NotesHomeView: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selecting && selectedIDs.contains(note.id) ? .isSelected : [])
+        .accessibilityValue(selecting ? (selectedIDs.contains(note.id) ? "Đã chọn" : "Chưa chọn") : "")
         .accessibilityHint(selecting ? "Chạm để chọn hoặc bỏ chọn" : "Chạm để mở; nhấn giữ để chọn nhiều ghi chú")
         .accessibilityAction(named: Text("Chọn ghi chú")) { beginSelection(note.id) }
     }
@@ -867,7 +869,7 @@ private struct NotesPopupPanel<Content: View>: View {
                     Button(action: onBack) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 15, weight: .semibold))
-                            .frame(width: 28, height: 44)
+                            .frame(width: 44, height: 44)
                     }
                     .buttonStyle(QuietTapStyle())
                 }
@@ -879,12 +881,13 @@ private struct NotesPopupPanel<Content: View>: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 44)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(QuietTapStyle())
+                .accessibilityLabel("Đóng popup")
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 6)
             .frame(height: 46)
             Divider()
             content

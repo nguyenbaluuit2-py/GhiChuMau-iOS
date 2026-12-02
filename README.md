@@ -26,3 +26,11 @@ Bản này đã qua **kiểm tra cú pháp**, chưa qua **build Xcode/iPhone**. 
 - Không thêm nút ẩn bàn phím. Dữ liệu và Bundle ID giữ nguyên.
 - Xem `CAP_NHAT_V1_4_6_ESIGN.md` và `KIEM_TRA_V1_4_6.md`.
 - Phiên bản hiển thị trong ESign và Cài đặt iOS được đặt thành `1.4.6` (build `9`); Bundle ID không đổi.
+
+## Tinh chỉnh Unslop Anything v1.4.7 (build 10)
+
+- Nâng vùng chạm của các nút checklist, bảng màu, công cụ chỉnh sửa và nút đóng popup, không thay đổi vị trí nút quen thuộc.
+- Bổ sung thông tin VoiceOver cho trạng thái chọn nhiều, checkbox và màu đang chọn.
+- Thông tin phiên bản trong Cài đặt lấy từ IPA đang chạy, tránh sai lệch.
+- Giữ nguyên Bundle ID, thiết kế ghi chú màu, phương thức xuất IPA và định dạng dữ liệu.
+- Đọc `CAP_NHAT_V1_4_7_UNSLOP.md` và báo cáo trong `.unslop-anything/visits/`.
