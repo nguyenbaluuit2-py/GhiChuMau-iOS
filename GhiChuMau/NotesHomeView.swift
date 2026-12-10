@@ -94,19 +94,18 @@ struct NotesHomeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                topBar
-                searchField
-                labelTabs
-                listOptions
-
-                if visible.isEmpty {
-                    GCMEmptyMessage(symbol: emptyStateSymbol,
-                                    title: emptyStateTitle,
-                                    detail: emptyStateDescription)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView {
+            ScrollView {
+                VStack(spacing: 0) {
+                    topBar
+                    searchField
+                    labelTabs
+                    listOptions
+                    if visible.isEmpty {
+                        GCMEmptyMessage(symbol: emptyStateSymbol,
+                                        title: emptyStateTitle,
+                                        detail: emptyStateDescription)
+                            .frame(maxWidth: .infinity, minHeight: 240)
+                    } else {
                         LazyVGrid(
                             columns: gridMode ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)] : [GridItem(.flexible())],
                             spacing: 12
@@ -117,14 +116,15 @@ struct NotesHomeView: View {
                         }
                         .padding(GCMDesign.pageInset)
                     }
-                    .scrollDismissesKeyboard(.interactively)
                 }
+                .padding(.bottom, selecting ? 120 : (scope == .trash ? 12 : 76))
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(GCMDesign.canvas)
-            .safeAreaInset(edge: .bottom) {
+            .overlay(alignment: .bottom) {
                 if selecting {
                     selectionBottomControls
-                } else if scope != .trash {
+                } else if scope != .trash && !searchFocused {
                     createButtons
                 }
             }
@@ -244,7 +244,7 @@ struct NotesHomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 12)
+                .padding(.bottom, 8)
             }
         }
         .buttonStyle(QuietTapStyle())
@@ -353,7 +353,7 @@ struct NotesHomeView: View {
                 .disabled(selectedIDs.isEmpty)
             }
             .padding(.trailing, 24)
-            .padding(.bottom, 13)
+            .padding(.bottom, 8)
 
             HStack(spacing: 12) {
                 Text("\(selectedIDs.count) đã chọn")
@@ -609,7 +609,7 @@ struct NotesHomeView: View {
         }
         .padding(.horizontal, GCMDesign.pageInset)
         .padding(.top, 2)
-        .padding(.bottom, 7)
+        .padding(.bottom, 2)
         .buttonStyle(QuietTapStyle())
     }
 
@@ -638,7 +638,7 @@ struct NotesHomeView: View {
         .frame(minHeight: 48)
         .background(GCMDesign.surface, in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius))
         .padding(.horizontal, 15)
-        .padding(.bottom, 12)
+        .padding(.bottom, 8)
         .buttonStyle(QuietTapStyle())
     }
 
@@ -662,7 +662,7 @@ struct NotesHomeView: View {
             }
             .padding(.leading, 15)
             .padding(.trailing, 26)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
         }
         .buttonStyle(QuietTapStyle())
     }
@@ -678,9 +678,7 @@ struct NotesHomeView: View {
     }
 
     private var createButtons: some View {
-        HStack {
-            Spacer()
-            Button {
+        Button {
                 dismissKeyboard()
                 utilityPopup = .create
             } label: {
@@ -695,10 +693,7 @@ struct NotesHomeView: View {
             .homePopupAnchor(.create)
             .accessibilityLabel("Tạo mới")
             .accessibilityHint("Chọn ghi chú hoặc việc cần làm")
-            Spacer()
-        }
         .padding(.vertical, 6)
-        .background(GCMDesign.canvas)
     }
 
     private func create(_ kind: NoteKind) {

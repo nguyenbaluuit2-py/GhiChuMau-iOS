@@ -45,7 +45,7 @@ struct NoteCardView: View {
                 .foregroundStyle(.black.opacity(0.58))
 
                 Text(titleText)
-                    .font(typeface.font(size: max(compact ? 18 : 16,
+                    .font(typeface.font(size: max(18,
                                                    CGFloat(noteTextSize) * 0.82) * scale,
                                         bold: true))
                     .foregroundStyle(.black.opacity(0.86))
@@ -60,7 +60,7 @@ struct NoteCardView: View {
                 } else {
                     if !note.preview.isEmpty {
                         Text(note.preview)
-                            .font(typeface.font(size: min(CGFloat(noteTextSize) * 0.76, 21) * scale))
+                            .font(typeface.font(size: max(15, min(CGFloat(noteTextSize) * 0.85, 24)) * scale))
                             .foregroundStyle(.black.opacity(0.72))
                             .lineLimit(compact ? 2 : 4)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +96,7 @@ struct NoteCardView: View {
             .monospacedDigit()
             .foregroundStyle(.black.opacity(0.55))
             .lineLimit(2)
-            .minimumScaleFactor(0.87)
+
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)

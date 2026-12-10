@@ -64,10 +64,10 @@ struct SettingsView: View {
                     }
 
                     Picker("Cỡ chữ giao diện", selection: $uiTextScale) {
-                        Text("Nhỏ (90%)").tag(0.90)
-                        Text("Vừa (100%)").tag(1.0)
-                        Text("Lớn (130%)").tag(1.15)
-                        Text("Rất lớn (150%)").tag(1.30)
+                        Text("Nhỏ (100%)").tag(0.90)
+                        Text("Vừa (115%)").tag(1.0)
+                        Text("Lớn (135%)").tag(1.15)
+                        Text("Rất lớn (155%)").tag(1.30)
                     }
                     .pickerStyle(.menu)
 

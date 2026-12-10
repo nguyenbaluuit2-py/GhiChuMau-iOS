@@ -23,10 +23,10 @@ enum GCMDesign {
     // Keep persisted picker tags compatible with earlier versions.
     static func textScale(_ stored: Double) -> CGFloat {
         switch stored {
-        case 0.90: return 0.90
-        case 1.15: return 1.30
-        case 1.30: return 1.50
-        default: return 1.0
+        case 0.90: return 1.0
+        case 1.15: return 1.35
+        case 1.30: return 1.55
+        default: return 1.15
         }
     }
 
@@ -43,7 +43,7 @@ enum GCMDesign {
     }
 
     static func supporting(_ factor: CGFloat = 1) -> Font {
-        .system(size: 12.5 * factor, weight: .regular)
+        .system(size: 13.5 * factor, weight: .regular)
     }
 }
 
