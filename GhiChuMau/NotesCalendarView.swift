@@ -98,7 +98,8 @@ struct NotesCalendarView: View {
                         LazyVStack(spacing: 10) {
                             ForEach(selectedNotes) { note in
                                 Button { open(note) } label: {
-                                    NoteCardView(note: note, compact: true)
+                                    NoteCardView(note: note, compact: true,
+                                                 labelName: store.labels.first(where: { $0.id == note.labelID })?.name)
                                 }
                                 .buttonStyle(.plain)
                             }

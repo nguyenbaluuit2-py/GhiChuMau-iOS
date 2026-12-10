@@ -159,7 +159,9 @@ struct NotesHomeView: View {
     // Both normal text notes and checklists use this same card component.
     private func noteTile(_ note: MemoNote) -> some View {
         ZStack(alignment: .topTrailing) {
-            NoteCardView(note: note, compact: !gridMode, showPin: !selecting)
+            NoteCardView(note: note, compact: !gridMode, showPin: !selecting,
+                         labelName: store.labels.first(where: { $0.id == note.labelID })?.name,
+                         selecting: selecting)
             if selecting {
                 Image(systemName: selectedIDs.contains(note.id) ? "checkmark.circle.fill" : "circle")
                     .font(.title2.weight(.bold))
@@ -170,7 +172,7 @@ struct NotesHomeView: View {
                     .allowsHitTesting(false)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: GCMDesign.cardRadius))
         .gesture(
             LongPressGesture(minimumDuration: 0.48)
                 .exclusively(before: TapGesture())
@@ -611,7 +613,8 @@ struct NotesHomeView: View {
     private var searchField: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Tìm cả tiếng Việt không dấu...", text: $query)
+            TextField("Tìm ghi chú...", text: $query)
+                .accessibilityLabel("Tìm ghi chú, hỗ trợ tiếng Việt không dấu")
                 .font(.system(size: 16 * factor))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -628,7 +631,8 @@ struct NotesHomeView: View {
                 .accessibilityLabel("Xóa nội dung tìm kiếm")
             }
         }
-        .padding(11)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 48)
         .background(GCMDesign.surface, in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius))
         .padding(.horizontal, 15)
         .padding(.bottom, 12)

@@ -12,9 +12,9 @@ enum GCMDesign {
     static let subduedSurface = Color(uiColor: .tertiarySystemGroupedBackground)
     static let hairline = Color.primary.opacity(0.08)
 
-    static let cardRadius: CGFloat = 20
+    static let cardRadius: CGFloat = 14
     static let panelRadius: CGFloat = 18
-    static let fieldRadius: CGFloat = 15
+    static let fieldRadius: CGFloat = 12
     static let buttonRadius: CGFloat = 15
     static let touchSize: CGFloat = 44
     static let pageInset: CGFloat = 16
