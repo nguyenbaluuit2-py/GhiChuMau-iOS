@@ -27,3 +27,7 @@
 - Bộ popup chọn nhiều vẫn neo theo từng nút và không phủ tối. Menu chọn phông chữ, nhãn, lời nhắc trong trình soạn thảo tiếp tục dùng điều khiển Menu gốc iOS.
 - Không đổi ba tab, vị trí hai nút tạo mới, nhấn giữ để chọn nhiều, Bundle ID, NotesStore, Models hay định dạng JSON.
 - Không thêm nút ẩn bàn phím.
+
+## v1.5.2 — 10/12/2026
+- Người dùng yêu cầu thay hai nút tạo bằng dấu cộng giữa, trên thanh tab; popup hai lựa chọn neo phía trên. Giữ ba tab và chế độ chọn nhiều.
+- Cỡ chữ: 90/100/130/150%, giữ giá trị lưu cũ để tương thích.

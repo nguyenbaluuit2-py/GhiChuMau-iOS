@@ -64,10 +64,10 @@ struct SettingsView: View {
                     }
 
                     Picker("Cỡ chữ giao diện", selection: $uiTextScale) {
-                        Text("Nhỏ").tag(0.90)
-                        Text("Vừa").tag(1.0)
-                        Text("Lớn").tag(1.15)
-                        Text("Rất lớn").tag(1.30)
+                        Text("Nhỏ (90%)").tag(0.90)
+                        Text("Vừa (100%)").tag(1.0)
+                        Text("Lớn (130%)").tag(1.15)
+                        Text("Rất lớn (150%)").tag(1.30)
                     }
                     .pickerStyle(.menu)
 
@@ -93,7 +93,7 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                         Text("Ghi chú tiếng Việt: Tôi yêu Hà Nội, Đà Nẵng và Huế.")
                             .font((NoteFontChoice(rawValue: noteFontChoice) ?? .system)
-                                .font(size: CGFloat(noteTextSize * uiTextScale)))
+                                .font(size: CGFloat(noteTextSize) * GCMDesign.textScale(uiTextScale)))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(GCMDesign.pageInset)
@@ -149,7 +149,7 @@ struct SettingsView: View {
                     Text("Ghi Chú Màu là ứng dụng độc lập, không liên kết với WeNote.")
                 }
             }
-            .font(.system(size: CGFloat(16 * uiTextScale)))
+            .font(.system(size: 16 * GCMDesign.textScale(uiTextScale)))
             .tint(GCMDesign.accent)
             .scrollContentBackground(.hidden)
             .background(GCMDesign.canvas)

@@ -20,6 +20,16 @@ enum GCMDesign {
     static let pageInset: CGFloat = 16
     static let itemGap: CGFloat = 12
 
+    // Keep persisted picker tags compatible with earlier versions.
+    static func textScale(_ stored: Double) -> CGFloat {
+        switch stored {
+        case 0.90: return 0.90
+        case 1.15: return 1.30
+        case 1.30: return 1.50
+        default: return 1.0
+        }
+    }
+
     static func title(_ factor: CGFloat = 1) -> Font {
         .system(size: 25 * factor, weight: .bold, design: .rounded)
     }
@@ -33,7 +43,7 @@ enum GCMDesign {
     }
 
     static func supporting(_ factor: CGFloat = 1) -> Font {
-        .system(size: 12.5 * min(factor, 1.2), weight: .regular)
+        .system(size: 12.5 * factor, weight: .regular)
     }
 }
 

@@ -7,7 +7,7 @@ struct NotesCalendarView: View {
     @State private var openedNote: MemoNote?
     @State private var showAuthError = false
     @AppStorage("uiTextScale") private var uiTextScale = 1.0
-    private var factor: CGFloat { CGFloat(uiTextScale) }
+    private var factor: CGFloat { GCMDesign.textScale(uiTextScale) }
 
     private let calendar = Calendar.current
     private let weekDays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]

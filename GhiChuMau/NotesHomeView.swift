@@ -29,7 +29,7 @@ struct NotesHomeView: View {
     @State private var popupAnchors: [HomePopupAnchor: CGRect] = [:]
     @State private var activeBulkAnchor: HomePopupAnchor = .floating
 
-    private var factor: CGFloat { CGFloat(uiTextScale) }
+    private var factor: CGFloat { GCMDesign.textScale(uiTextScale) }
 
     // Keep the empty state truthful for each filter; Trash does not show create buttons.
     private var emptyStateTitle: String {
@@ -59,11 +59,11 @@ struct NotesHomeView: View {
             return "Hãy thử từ khóa khác. Nội dung ghi chú đã khóa không xuất hiện trong tìm kiếm."
         }
         switch scope {
-        case .all: return "Chọn Ghi chú mới hoặc Việc cần làm để bắt đầu."
+        case .all: return "Nhấn dấu cộng để tạo ghi chú hoặc việc cần làm."
         case .pinned: return "Bạn có thể ghim ghi chú từ nút Thao tác."
         case .archived: return "Các ghi chú được lưu trữ sẽ xuất hiện tại đây."
         case .trash: return "Ghi chú đã chuyển vào thùng rác sẽ xuất hiện tại đây."
-        case .label: return "Chọn Ghi chú mới hoặc Việc cần làm để thêm vào nhãn đang mở."
+        case .label: return "Nhấn dấu cộng để thêm vào nhãn đang mở."
         }
     }
 
@@ -220,11 +220,11 @@ struct NotesHomeView: View {
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "note.text")
-                        .font(.system(size: 23 * factor, weight: .semibold))
+                        .font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(GCMDesign.accent)
                     Text("Ghi Chú Màu")
                         .font(GCMDesign.title(factor))
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .lineLimit(2).minimumScaleFactor(0.85)
                     Spacer(minLength: 3)
                     GCMIconAction(symbol: gridMode ? "list.bullet" : "square.grid.2x2",
                                   label: gridMode ? "Xem dạng danh sách" : "Xem dạng lưới") {
@@ -286,9 +286,12 @@ struct NotesHomeView: View {
     }
 
     private func utilityPopupCard(_ kind: UtilityPopup) -> some View {
-        NotesPopupPanel(title: kind == .more ? "Mục ghi chú" : "Sắp xếp", width: 283,
+        NotesPopupPanel(title: kind == .create ? "Tạo mới" : (kind == .more ? "Mục ghi chú" : "Sắp xếp"), width: 283,
                         onClose: { utilityPopup = nil }) {
-            if kind == .more {
+            if kind == .create {
+                popupRow("Ghi chú mới", icon: "square.and.pencil") { utilityPopup = nil; create(.text) }
+                popupRow("Việc cần làm", icon: "checklist") { utilityPopup = nil; create(.checklist) }
+            } else if kind == .more {
                 popupRow("Thêm nhãn", icon: "tag") {
                     utilityPopup = nil
                     showNewLabel = true
@@ -366,7 +369,7 @@ struct NotesHomeView: View {
                     .accessibilityLabel("Bỏ chọn tất cả và thoát")
             }
             .padding(.horizontal, 20)
-            .frame(height: 50)
+            .frame(minHeight: 50)
             .background(GCMDesign.canvas)
             .overlay(alignment: .top) { GCMDesign.hairline.frame(height: 1) }
         }
@@ -490,10 +493,10 @@ struct NotesHomeView: View {
                         .onTapGesture { self.utilityPopup = nil }
                     utilityPopupCard(utilityPopup)
                         .position(popupPosition(
-                            size: CGSize(width: 283, height: utilityPopup == .more ? 246 : 196),
-                            anchor: popupAnchors[utilityPopup == .more ? .more : .sort],
+                            size: CGSize(width: 283, height: utilityPopup == .create ? 146 : (utilityPopup == .more ? 246 : 196)),
+                            anchor: popupAnchors[utilityPopup == .create ? .create : (utilityPopup == .more ? .more : .sort)],
                             in: geometry,
-                            preferAbove: false
+                            preferAbove: utilityPopup == .create
                         ))
                 }
                 .transaction { $0.disablesAnimations = true }
@@ -675,18 +678,27 @@ struct NotesHomeView: View {
     }
 
     private var createButtons: some View {
-        HStack(spacing: 10) {
-            GCMActionCapsule(title: "Việc cần làm", symbol: "checklist",
-                             filled: false, scale: factor) { create(.checklist) }
-            GCMActionCapsule(title: "Ghi chú mới", symbol: "square.and.pencil",
-                             scale: factor) { create(.text) }
+        HStack {
+            Spacer()
+            Button {
+                dismissKeyboard()
+                utilityPopup = .create
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(GCMDesign.accent, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(QuietTapStyle())
+            .homePopupAnchor(.create)
+            .accessibilityLabel("Tạo mới")
+            .accessibilityHint("Chọn ghi chú hoặc việc cần làm")
+            Spacer()
         }
-        .buttonStyle(QuietTapStyle())
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.vertical, 6)
         .background(GCMDesign.canvas)
-        .overlay(alignment: .top) { GCMDesign.hairline.frame(height: 1) }
     }
 
     private func create(_ kind: NoteKind) {
@@ -800,13 +812,13 @@ private struct QuietTapStyle: ButtonStyle {
 }
 
 private enum UtilityPopup: Equatable {
-    case more, sort
+    case more, sort, create
 }
 
 // A distinct preference entry per button prevents the last rendered button from
 // overriding the frame used by Ghim, Khóa, Nhãn, and Xóa.
 private enum HomePopupAnchor: Hashable {
-    case more, sort, floating, pin, lock, label, archive, trash, restore, erase
+    case more, sort, create, floating, pin, lock, label, archive, trash, restore, erase
 }
 
 private struct HomePopupAnchorKey: PreferenceKey {

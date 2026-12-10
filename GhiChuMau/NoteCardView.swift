@@ -14,7 +14,7 @@ struct NoteCardView: View {
     @AppStorage("noteFontChoice") private var noteFontChoice = NoteFontChoice.system.rawValue
 
     private var typeface: NoteFontChoice { NoteFontChoice(rawValue: noteFontChoice) ?? .system }
-    private var scale: CGFloat { CGFloat(uiTextScale) }
+    private var scale: CGFloat { GCMDesign.textScale(uiTextScale) }
     private var typeSymbol: String { note.kind == .checklist ? "checklist" : "note.text" }
     private var typeName: String { note.kind == .checklist ? "Việc cần làm" : "Ghi chú" }
     private var titleText: String {
@@ -29,7 +29,7 @@ struct NoteCardView: View {
                     Image(systemName: note.isLocked ? "lock.fill" : typeSymbol)
                         .font(.system(size: 12, weight: .semibold))
                     Text(note.isLocked ? "Riêng tư" : (labelName ?? typeName))
-                        .font(.system(size: 12 * min(scale, 1.2), weight: .medium))
+                        .font(.system(size: 12 * scale, weight: .medium))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if selecting {
@@ -69,13 +69,13 @@ struct NoteCardView: View {
                         let filled = note.items.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                         if !filled.isEmpty {
                             Label("\(filled.filter(\.isDone).count)/\(filled.count) hoàn thành", systemImage: "checkmark.circle")
-                                .font(.system(size: 12 * min(scale, 1.2), weight: .medium))
+                                .font(.system(size: 12 * scale, weight: .medium))
                                 .foregroundStyle(.black.opacity(0.60))
                         }
                     }
                     if !note.photoNames.isEmpty {
                         Label("\(note.photoNames.count) ảnh", systemImage: "photo")
-                            .font(.system(size: 12 * min(scale, 1.2)))
+                            .font(.system(size: 12 * scale))
                             .foregroundStyle(.black.opacity(0.60))
                     }
                 }

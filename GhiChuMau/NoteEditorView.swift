@@ -19,7 +19,7 @@ struct NoteEditorView: View {
     @AppStorage("noteTextSize") private var noteTextSize = 17.0
     @AppStorage("noteFontChoice") private var noteFontChoice = NoteFontChoice.system.rawValue
 
-    private var factor: CGFloat { CGFloat(uiTextScale) }
+    private var factor: CGFloat { GCMDesign.textScale(uiTextScale) }
     private var selectedFont: NoteFontChoice { NoteFontChoice(rawValue: noteFontChoice) ?? .system }
 
     init(note: MemoNote, isNew: Bool = false) {
