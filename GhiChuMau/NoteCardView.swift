@@ -85,22 +85,15 @@ struct NoteCardView: View {
             .padding(12)
             .frame(minHeight: compact ? 70 : 104, alignment: .topLeading)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Label("Tạo: \(NoteDateText.dateTime(note.createdAt))", systemImage: "calendar.badge.plus")
-                Label("Sửa: \(NoteDateText.dateTime(note.modifiedAt))", systemImage: "clock.arrow.circlepath")
-                if note.reminderAt != nil {
-                    Label("Có nhắc nhở", systemImage: "alarm")
-                }
+            if note.reminderAt != nil {
+                Label("Có nhắc nhở", systemImage: "alarm")
+                    .font(GCMDesign.supporting(scale))
+                    .foregroundStyle(.black.opacity(0.55))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(note.color.background)
             }
-            .font(GCMDesign.supporting(scale))
-            .monospacedDigit()
-            .foregroundStyle(.black.opacity(0.55))
-            .lineLimit(2)
-
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(note.color.background)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {

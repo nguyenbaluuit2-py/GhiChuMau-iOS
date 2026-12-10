@@ -94,12 +94,13 @@ struct NotesHomeView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 0) {
-                    topBar
-                    searchField
-                    labelTabs
-                    listOptions
+            VStack(spacing: 0) {
+                topBar
+                searchField
+                labelTabs
+                ScrollView {
+                    VStack(spacing: 0) {
+                        listOptions
                     if visible.isEmpty {
                         GCMEmptyMessage(symbol: emptyStateSymbol,
                                         title: emptyStateTitle,
@@ -116,18 +117,19 @@ struct NotesHomeView: View {
                         }
                         .padding(GCMDesign.pageInset)
                     }
+                    }
+                    .padding(.bottom, selecting ? 120 : (scope == .trash ? 12 : 76))
                 }
-                .padding(.bottom, selecting ? 120 : (scope == .trash ? 12 : 76))
+                .scrollDismissesKeyboard(.interactively)
+                .overlay(alignment: .bottom) {
+                    if selecting {
+                        selectionBottomControls
+                    } else if scope != .trash && !searchFocused {
+                        createButtons
+                    }
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(GCMDesign.canvas)
-            .overlay(alignment: .bottom) {
-                if selecting {
-                    selectionBottomControls
-                } else if scope != .trash && !searchFocused {
-                    createButtons
-                }
-            }
             .onPreferenceChange(HomePopupAnchorKey.self) { newAnchors in
                 // Includes triggers inside the safe-area footer.
                 if popupAnchors != newAnchors { popupAnchors = newAnchors }

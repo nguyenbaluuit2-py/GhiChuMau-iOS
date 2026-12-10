@@ -60,18 +60,16 @@ struct NoteEditorView: View {
                                 .foregroundStyle(.black.opacity(0.65))
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("Tạo: \(NoteDateText.dateTime(draft.createdAt))", systemImage: "calendar.badge.plus")
-                            Label("Lưu cuối: \(NoteDateText.dateTime(store.find(draft.id)?.modifiedAt ?? draft.modifiedAt))", systemImage: "clock.arrow.circlepath")
-                            if isNewDraft && !draft.hasMeaningfulContent {
-                                Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
-                            }
-                            if draft.isLocked {
-                                Label("Đã khóa: sẽ yêu cầu Face ID hoặc mật mã khi mở lại", systemImage: "lock.fill")
-                            }
+                        if isNewDraft && !draft.hasMeaningfulContent {
+                            Label("Ghi chú trống sẽ không được lưu", systemImage: "info.circle")
+                                .font(GCMDesign.supporting(factor))
+                                .foregroundStyle(.black.opacity(0.53))
                         }
-                        .font(GCMDesign.supporting(factor))
-                        .foregroundStyle(.black.opacity(0.53))
+                        if draft.isLocked {
+                            Label("Đã khóa: sẽ yêu cầu Face ID hoặc mật mã khi mở lại", systemImage: "lock.fill")
+                                .font(GCMDesign.supporting(factor))
+                                .foregroundStyle(.black.opacity(0.53))
+                        }
                     }
                     .padding(GCMDesign.pageInset)
                     .frame(minHeight: proxy.size.height - 6, alignment: .top)
@@ -208,7 +206,7 @@ struct NoteEditorView: View {
     }
 
     private func editorAreaHeight(for screenHeight: CGFloat) -> CGFloat {
-        max(350, screenHeight - 325)
+        max(350, screenHeight - 100)
     }
 
     // One scroll surface for long notes: the text view grows with its content,
@@ -367,8 +365,23 @@ struct NoteEditorView: View {
         }
     }
 
+    private var editorDates: some View {
+        let saved = store.find(draft.id) ?? draft
+        return VStack(alignment: .leading, spacing: 3) {
+            Label("Tạo: \(NoteDateText.dateTime(saved.createdAt))", systemImage: "calendar.badge.plus")
+            Label("Sửa: \(NoteDateText.dateTime(saved.modifiedAt))", systemImage: "clock.arrow.circlepath")
+        }
+        .font(GCMDesign.supporting(factor))
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .accessibilityElement(children: .combine)
+    }
+
     private var editorTools: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
+            editorDates
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
                     ForEach(NoteColor.allCases) { color in
