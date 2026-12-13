@@ -64,7 +64,7 @@ enum NoteFontChoice: String, CaseIterable, Identifiable {
 }
 
 enum NoteDateText {
-    // Shared read-only formatter avoids allocating two DateFormatters per note card.
+    // Shared read-only formatters avoid allocating DateFormatters per note card.
     private static let dateTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "vi_VN")
@@ -72,8 +72,66 @@ enum NoteDateText {
         return formatter
     }()
 
+    private static let timeOnlyFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private static let shortDayTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "dd/MM HH:mm"
+        return formatter
+    }()
+
+    private static let monthYearFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "'Tháng' M, yyyy"
+        return formatter
+    }()
+
+    private static let fullDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "EEEE, dd/MM"
+        return formatter
+    }()
+
+    private static let backupFileFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
     static func dateTime(_ date: Date) -> String {
         dateTimeFormatter.string(from: date)
+    }
+
+    static func shortReminder(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) {
+            return "Hôm nay " + timeOnlyFormatter.string(from: date)
+        }
+        if Calendar.current.isDateInTomorrow(date) {
+            return "Ngày mai " + timeOnlyFormatter.string(from: date)
+        }
+        return shortDayTimeFormatter.string(from: date)
+    }
+
+    static func monthYear(_ date: Date) -> String {
+        monthYearFormatter.string(from: date)
+    }
+
+    static func fullDay(_ date: Date) -> String {
+        let raw = fullDayFormatter.string(from: date)
+        return raw.prefix(1).uppercased() + raw.dropFirst()
+    }
+
+    static func backupFileDate(_ date: Date) -> String {
+        backupFileFormatter.string(from: date)
     }
 }
 

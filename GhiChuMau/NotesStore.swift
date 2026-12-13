@@ -10,6 +10,7 @@ final class NotesStore: ObservableObject {
 
     private let root: URL
     private var readOnlyAfterLoadFailure = false
+    private let imageCache = NSCache<NSString, UIImage>()
     private var databaseURL: URL { root.appendingPathComponent("notes.json") }
     private var photosDirectory: URL { root.appendingPathComponent("Photos", isDirectory: true) }
 
@@ -18,6 +19,7 @@ final class NotesStore: ObservableObject {
         root = support.appendingPathComponent("GhiChuMau", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: photosDirectory, withIntermediateDirectories: true)
+        imageCache.countLimit = 80
         load()
     }
 
@@ -26,13 +28,13 @@ final class NotesStore: ObservableObject {
     }
 
     @discardableResult
-    func create(kind: NoteKind, labelID: UUID? = nil) -> MemoNote {
+    func create(kind: NoteKind, labelID: UUID? = nil, reminderAt: Date? = nil) -> MemoNote {
         var note = MemoNote()
         note.kind = kind
         note.labelID = labelID
+        note.reminderAt = reminderAt
         if kind == .checklist { note.items = [ChecklistItem()] }
         // Keep an empty note as an in-memory draft until it has real content.
-        // Otherwise tapping + and closing the editor leaves empty cards on the home screen.
         return note
     }
 
@@ -42,16 +44,28 @@ final class NotesStore: ObservableObject {
         // Merely opening/closing the editor must not update the edit timestamp.
         note.items.removeAll { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let now = Date()
+        let shouldUpdateReminder: Bool
+        var removedPhotos: [String] = []
+
         if let index = notes.firstIndex(where: { $0.id == note.id }) {
             let saved = notes[index]
             // The store owns both dates. A stale editor snapshot cannot overwrite them.
             note.createdAt = saved.createdAt
             note.modifiedAt = saved.modifiedAt
-            // Old backups may contain blank checklist rows. Ignore those during
-            // comparison, so simply opening an old checklist does not count as an edit.
             var comparableSaved = saved
             comparableSaved.items.removeAll { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             guard note != comparableSaved else { return }
+
+            shouldUpdateReminder =
+                saved.reminderAt != note.reminderAt ||
+                saved.title != note.title ||
+                saved.body != note.body ||
+                saved.kind != note.kind ||
+                saved.isLocked != note.isLocked ||
+                saved.isArchived != note.isArchived ||
+                saved.deletedAt != note.deletedAt
+
+            removedPhotos = saved.photoNames.filter { !note.photoNames.contains($0) }
             note.modifiedAt = now
             notes[index] = note
         } else {
@@ -59,10 +73,15 @@ final class NotesStore: ObservableObject {
             guard note.hasMeaningfulContent else { return }
             note.createdAt = now
             note.modifiedAt = now
+            shouldUpdateReminder = note.reminderAt != nil
             notes.append(note)
         }
+
         persist()
-        scheduleReminder(for: note)
+        cleanupUnusedPhotos(removedPhotos)
+        if shouldUpdateReminder {
+            scheduleReminder(for: note)
+        }
     }
 
     func setPinned(_ note: MemoNote, to newValue: Bool) {
@@ -92,9 +111,7 @@ final class NotesStore: ObservableObject {
 
     func deleteForever(_ note: MemoNote) {
         notes.removeAll { $0.id == note.id }
-        for name in note.photoNames where !notes.contains(where: { $0.photoNames.contains(name) }) {
-            try? FileManager.default.removeItem(at: photoURL(for: name))
-        }
+        cleanupUnusedPhotos(note.photoNames)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [note.id.uuidString])
         persist()
     }
@@ -107,7 +124,6 @@ final class NotesStore: ObservableObject {
         for index in notes.indices where ids.contains(notes[index].id) {
             var updated = notes[index]
             change(&updated)
-            // Re-pinning, assigning the same label, or re-locking are no-ops.
             guard updated != notes[index] else { continue }
             updated.modifiedAt = now
             notes[index] = updated
@@ -148,10 +164,7 @@ final class NotesStore: ObservableObject {
         guard !ids.isEmpty else { return }
         let removed = notes.filter { ids.contains($0.id) }
         notes.removeAll { ids.contains($0.id) }
-        let remainingPhotos = Set(notes.flatMap(\.photoNames))
-        for name in Set(removed.flatMap(\.photoNames)) where !remainingPhotos.contains(name) {
-            try? FileManager.default.removeItem(at: photoURL(for: name))
-        }
+        cleanupUnusedPhotos(Array(Set(removed.flatMap(\.photoNames))))
         UNUserNotificationCenter.current().removePendingNotificationRequests(
             withIdentifiers: removed.map { $0.id.uuidString }
         )
@@ -162,6 +175,13 @@ final class NotesStore: ObservableObject {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !labels.contains(where: { $0.name.localizedCaseInsensitiveCompare(clean) == .orderedSame }) else { return }
         labels.append(MemoLabel(name: clean, color: color))
+        persist()
+    }
+
+    func updateLabelColor(_ label: MemoLabel, color: NoteColor) {
+        guard let index = labels.firstIndex(where: { $0.id == label.id }) else { return }
+        guard labels[index].color != color else { return }
+        labels[index].color = color
         persist()
     }
 
@@ -186,6 +206,7 @@ final class NotesStore: ObservableObject {
         let filename = UUID().uuidString + ".jpg"
         do {
             try jpeg.write(to: photoURL(for: filename), options: [.atomic, .completeFileProtectionUnlessOpen])
+            imageCache.setObject(image, forKey: filename as NSString)
             return filename
         } catch {
             return nil
@@ -193,8 +214,23 @@ final class NotesStore: ObservableObject {
     }
 
     func image(for filename: String) -> UIImage? {
-        guard let data = try? Data(contentsOf: photoURL(for: filename)) else { return nil }
-        return UIImage(data: data)
+        let key = filename as NSString
+        if let cached = imageCache.object(forKey: key) {
+            return cached
+        }
+        guard let data = try? Data(contentsOf: photoURL(for: filename)),
+              let decoded = UIImage(data: data) else { return nil }
+        imageCache.setObject(decoded, forKey: key)
+        return decoded
+    }
+
+    func cleanupUnusedPhotos(_ candidates: [String]) {
+        guard !candidates.isEmpty else { return }
+        let referenced = Set(notes.flatMap(\.photoNames))
+        for name in Set(candidates) where !referenced.contains(name) {
+            imageCache.removeObject(forKey: name as NSString)
+            try? FileManager.default.removeItem(at: photoURL(for: name))
+        }
     }
 
     func exportBackup() throws -> URL {
@@ -208,7 +244,8 @@ final class NotesStore: ObservableObject {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(backup)
-        let filename = "GhiChuMau-backup-" + Date().formatted(.dateTime.year().month().day()) + ".json"
+        // Use ISO-safe date format so Vietnamese locales never introduce "/" into the file path.
+        let filename = "GhiChuMau-backup-" + NoteDateText.backupFileDate(Date()) + ".json"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
         try data.write(to: url, options: .atomic)
         return url
@@ -220,15 +257,16 @@ final class NotesStore: ObservableObject {
         let data = try Data(contentsOf: url)
         let backup = try JSONDecoder().decode(NotesBackup.self, from: data)
         guard backup.version == 1 else { throw BackupError.unsupportedVersion }
+        imageCache.removeAllObjects()
         for (name, imageData) in backup.photos {
             guard (name as NSString).lastPathComponent == name, name.hasSuffix(".jpg") else { continue }
             try imageData.write(to: photoURL(for: name), options: .atomic)
         }
         notes = backup.database.notes
         labels = backup.database.labels
-        // A user-authorized restore is allowed after a failed read of the old database.
         readOnlyAfterLoadFailure = false
         persist()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         for note in notes { scheduleReminder(for: note) }
     }
 
@@ -242,7 +280,6 @@ final class NotesStore: ObservableObject {
             persist()
             return
         }
-        // Never overwrite an existing database when the file is unreadable or decoding fails.
         do {
             let data = try Data(contentsOf: databaseURL)
             let database = try JSONDecoder().decode(NotesDatabase.self, from: data)

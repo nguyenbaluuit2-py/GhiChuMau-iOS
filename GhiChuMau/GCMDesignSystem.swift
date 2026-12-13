@@ -1,8 +1,8 @@
 import SwiftUI
 
-// Ghi Chu Mau v1.5: a single visual language for home, cards, calendar,
-// editor controls, settings and anchored action menus.
-// No third-party dependencies. Note data and storage remain unchanged.
+// Ghi Chu Mau v1.6: unified iOS-native visual language for home, cards,
+// calendar, editor controls, settings and lightweight non-dimming popups.
+// No third-party dependencies. Note data and storage remain compatible.
 enum GCMDesign {
     static let accent = Color.orange
     static let ink = Color.primary
@@ -12,8 +12,8 @@ enum GCMDesign {
     static let subduedSurface = Color(uiColor: .tertiarySystemGroupedBackground)
     static let hairline = Color.primary.opacity(0.08)
 
-    static let cardRadius: CGFloat = 14
-    static let panelRadius: CGFloat = 18
+    static let cardRadius: CGFloat = 15
+    static let panelRadius: CGFloat = 16
     static let fieldRadius: CGFloat = 12
     static let buttonRadius: CGFloat = 15
     static let touchSize: CGFloat = 44
@@ -47,8 +47,7 @@ enum GCMDesign {
     }
 }
 
-// Only icon appearance changes. Every control keeps its original button action
-// and screen position. The button hit area is always at least 44x44 points.
+// Icon button with at least 44x44 touch area.
 struct GCMIconAction: View {
     let symbol: String
     let label: String
@@ -63,39 +62,12 @@ struct GCMIconAction: View {
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(destructive ? Color.red : GCMDesign.accent)
                 .frame(width: GCMDesign.touchSize, height: GCMDesign.touchSize)
-                .background(active ? GCMDesign.accent.opacity(0.10) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .background(active ? GCMDesign.accent.opacity(0.12) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-    }
-}
-
-struct GCMActionCapsule: View {
-    let title: String
-    let symbol: String
-    var filled: Bool = true
-    var scale: CGFloat = 1
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(GCMDesign.control(scale))
-                .lineLimit(1)
-                .minimumScaleFactor(0.74)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .foregroundStyle(filled ? Color.white : GCMDesign.accent)
-                .background(filled ? GCMDesign.accent : GCMDesign.surface,
-                            in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(filled ? Color.clear : GCMDesign.accent.opacity(0.40))
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -110,12 +82,18 @@ struct GCMFilterChip: View {
     var body: some View {
         Button(action: action) {
             Text(text)
-                .font(.system(size: 14 * scale, weight: selected ? .semibold : .medium))
+                .font(.system(size: 14 * min(scale, 1.35), weight: selected ? .semibold : .medium))
                 .lineLimit(1)
-                .foregroundStyle(selected ? Color.white : (pastel ? Color.black : Color.primary))
+                .foregroundStyle(selected ? Color.white : (pastel ? Color.black.opacity(0.84) : Color.primary))
                 .padding(.horizontal, 14)
-                .frame(minHeight: GCMDesign.touchSize)
+                .frame(minHeight: 38)
                 .background(selected ? GCMDesign.accent : fill, in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(
+                        selected ? Color.clear : (pastel ? Color.black.opacity(0.08) : GCMDesign.hairline),
+                        lineWidth: 0.75
+                    )
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -132,9 +110,9 @@ struct GCMEmptyMessage: View {
         VStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 29, weight: .regular))
-                .foregroundStyle(GCMDesign.accent.opacity(0.78))
+                .foregroundStyle(GCMDesign.accent.opacity(0.82))
                 .frame(width: 64, height: 64)
-                .background(GCMDesign.accent.opacity(0.08), in: Circle())
+                .background(GCMDesign.accent.opacity(0.10), in: Circle())
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.primary)
@@ -153,23 +131,29 @@ struct GCMEmptyMessage: View {
 
 struct GCMSelectionAction: View {
     let symbol: String
-    let label: String
+    let title: String
     var destructive = false
     var isEnabled = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(isEnabled ? (destructive ? Color.red : GCMDesign.accent) : Color.gray)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: GCMDesign.touchSize)
-                .contentShape(Rectangle())
+            VStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(isEnabled ? (destructive ? Color.red : GCMDesign.accent) : Color.secondary.opacity(0.5))
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 46)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityLabel(label)
+        .accessibilityLabel(title)
     }
 }
 
@@ -177,27 +161,47 @@ struct GCMPopupRow: View {
     let title: String
     let symbol: String
     var destructive = false
+    var selected = false
+    var swatch: Color? = nil
+    var showDivider = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 24)
+            HStack(spacing: 11) {
+                if let swatch {
+                    Circle()
+                        .fill(swatch)
+                        .frame(width: 16, height: 16)
+                        .overlay(Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 0.75))
+                        .frame(width: 22)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(destructive ? Color.red : (selected ? GCMDesign.accent : Color.primary.opacity(0.82)))
+                        .frame(width: 22)
+                }
                 Text(title)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: selected ? .semibold : .medium))
                     .lineLimit(2)
-                Spacer(minLength: 0)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(destructive ? Color.red : (selected ? GCMDesign.accent : Color.primary))
+                Spacer(minLength: 4)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(GCMDesign.accent)
+                }
             }
-            .foregroundStyle(destructive ? Color.red : Color.primary)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 46)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .overlay(alignment: .bottom) {
-            GCMDesign.hairline.frame(height: 0.5).padding(.leading, 52)
+            if showDivider {
+                GCMDesign.hairline.frame(height: 0.5).padding(.leading, 47)
+            }
         }
     }
 }
@@ -206,12 +210,81 @@ struct GCMPopupRow: View {
 // This is deliberately not a Button so that it can sit inside native controls.
 struct GCMToolbarSymbol: View {
     let symbol: String
+    var tint: Color = GCMDesign.accent
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 20, weight: .medium))
-            .foregroundStyle(GCMDesign.accent)
+            .font(.system(size: 19, weight: .medium))
+            .foregroundStyle(tint)
             .frame(width: GCMDesign.touchSize, height: GCMDesign.touchSize)
             .contentShape(Rectangle())
+    }
+}
+
+// Shared sheet for creating a label with both name and pastel color.
+struct GCMNewLabelSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var color: NoteColor = .yellow
+    let onSave: (String, NoteColor) -> Void
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Tên nhãn") {
+                    TextField("Ví dụ: Học tập, Ý tưởng...", text: $name)
+                        .textInputAutocapitalization(.sentences)
+                }
+                Section("Màu nhãn") {
+                    HStack(spacing: 10) {
+                        ForEach(NoteColor.allCases) { option in
+                            Button {
+                                color = option
+                            } label: {
+                                Circle()
+                                    .fill(option.background)
+                                    .frame(width: 34, height: 34)
+                                    .overlay(Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 1))
+                                    .overlay {
+                                        if color == option {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption.bold())
+                                                .foregroundStyle(.black)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Màu \(option.title)")
+                            .accessibilityAddTraits(color == option ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .navigationTitle("Thêm nhãn mới")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Hủy") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Thêm") {
+                        onSave(trimmedName, color)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(trimmedName.isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.height(290)])
+        .presentationDragIndicator(.visible)
+        .tint(GCMDesign.accent)
     }
 }

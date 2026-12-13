@@ -14,24 +14,23 @@ struct NotesHomeView: View {
     @AppStorage("notesSortOrder") private var sortOrder = "modified"
     @AppStorage("uiTextScale") private var uiTextScale = 1.0
     @State private var showNewLabel = false
-    @State private var newLabelName = ""
     @State private var selecting = false
     @State private var selectedIDs: Set<UUID> = []
     @State private var showAuthError = false
-    // This is a lightweight, in-place pop-up. No sheet, context-menu scrim,
-    // background dimming or layout transition is involved.
+
+    // Lightweight, non-dimming anchored popups.
     @State private var showBulkPopup = false
-    @State private var bulkPopupPage: BulkPopupPage = .main
+    @State private var bulkPopupPage: BulkPopupPage = .pin
     @State private var utilityPopup: UtilityPopup?
     @FocusState private var searchFocused: Bool
-    // Independent anchors for every menu trigger; avoids cross-wiring the top
-    // action icons to the floating bottom button.
     @State private var popupAnchors: [HomePopupAnchor: CGRect] = [:]
-    @State private var activeBulkAnchor: HomePopupAnchor = .floating
+    @State private var activeBulkAnchor: HomePopupAnchor = .pin
+    @State private var utilityPopupSize: CGSize = .zero
+    @State private var bulkPopupSize: CGSize = .zero
 
     private var factor: CGFloat { GCMDesign.textScale(uiTextScale) }
 
-    // Keep the empty state truthful for each filter; Trash does not show create buttons.
+    // Keep the empty state truthful for each filter; Trash and Archive do not show create buttons.
     private var emptyStateTitle: String {
         if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Không tìm thấy ghi chú" }
         switch scope {
@@ -59,12 +58,16 @@ struct NotesHomeView: View {
             return "Hãy thử từ khóa khác. Nội dung ghi chú đã khóa không xuất hiện trong tìm kiếm."
         }
         switch scope {
-        case .all: return "Nhấn dấu cộng để tạo ghi chú hoặc việc cần làm."
-        case .pinned: return "Bạn có thể ghim ghi chú từ nút Thao tác."
-        case .archived: return "Các ghi chú được lưu trữ sẽ xuất hiện tại đây."
+        case .all: return "Nhấn dấu cộng bên dưới để tạo ghi chú hoặc danh sách việc cần làm."
+        case .pinned: return "Nhấn giữ ghi chú để chọn và ghim lên đầu."
+        case .archived: return "Các ghi chú đã lưu trữ sẽ xuất hiện tại đây."
         case .trash: return "Ghi chú đã chuyển vào thùng rác sẽ xuất hiện tại đây."
-        case .label: return "Nhấn dấu cộng để thêm vào nhãn đang mở."
+        case .label: return "Nhấn dấu cộng để thêm ghi chú mới vào nhãn đang mở."
         }
+    }
+
+    private var canCreateInCurrentScope: Bool {
+        scope != .trash && scope != .archived
     }
 
     private var visible: [MemoNote] {
@@ -92,6 +95,10 @@ struct NotesHomeView: View {
         }
     }
 
+    private var allVisibleSelected: Bool {
+        !visible.isEmpty && selectedIDs.count == visible.count
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -101,37 +108,40 @@ struct NotesHomeView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         listOptions
-                    if visible.isEmpty {
-                        GCMEmptyMessage(symbol: emptyStateSymbol,
-                                        title: emptyStateTitle,
-                                        detail: emptyStateDescription)
-                            .frame(maxWidth: .infinity, minHeight: 240)
-                    } else {
-                        LazyVGrid(
-                            columns: gridMode ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)] : [GridItem(.flexible())],
-                            spacing: 12
-                        ) {
-                            ForEach(visible) { note in
-                                noteTile(note)
+                        if visible.isEmpty {
+                            GCMEmptyMessage(symbol: emptyStateSymbol,
+                                            title: emptyStateTitle,
+                                            detail: emptyStateDescription)
+                                .frame(maxWidth: .infinity, minHeight: 240)
+                        } else {
+                            LazyVGrid(
+                                columns: gridMode
+                                    ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+                                    : [GridItem(.flexible())],
+                                spacing: 12
+                            ) {
+                                ForEach(visible) { note in
+                                    noteTile(note)
+                                }
                             }
+                            .padding(.horizontal, GCMDesign.pageInset)
+                            .padding(.top, 4)
+                            .padding(.bottom, 16)
                         }
-                        .padding(GCMDesign.pageInset)
                     }
-                    }
-                    .padding(.bottom, selecting ? 120 : (scope == .trash ? 12 : 76))
+                    .padding(.bottom, selecting ? 92 : (canCreateInCurrentScope ? 84 : 16))
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .overlay(alignment: .bottom) {
                     if selecting {
-                        selectionBottomControls
-                    } else if scope != .trash && !searchFocused {
-                        createButtons
+                        selectionBottomBar
+                    } else if canCreateInCurrentScope && !searchFocused {
+                        createButton
                     }
                 }
             }
             .background(GCMDesign.canvas)
             .onPreferenceChange(HomePopupAnchorKey.self) { newAnchors in
-                // Includes triggers inside the safe-area footer.
                 if popupAnchors != newAnchors { popupAnchors = newAnchors }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -139,60 +149,53 @@ struct NotesHomeView: View {
                 NoteEditorView(note: note, isNew: store.find(note.id) == nil)
                     .environmentObject(store)
             }
+            .sheet(isPresented: $showNewLabel) {
+                GCMNewLabelSheet { name, color in
+                    store.addLabel(name, color: color)
+                }
+            }
             .overlay { utilityPopupOverlay }
             .overlay { bulkPopupOverlay }
-            .alert("Thêm nhãn mới", isPresented: $showNewLabel) {
-                TextField("Tên nhãn", text: $newLabelName)
-                Button("Hủy", role: .cancel) { newLabelName = "" }
-                Button("Thêm") { store.addLabel(newLabelName); newLabelName = "" }
-            } message: {
-                Text("Nhãn sẽ xuất hiện thành thẻ để phân loại ghi chú.")
-            }
             .alert("Không thể xác thực", isPresented: $showAuthError) {
                 Button("Đóng", role: .cancel) { }
             } message: {
                 Text("Hãy mở khóa iPhone bằng Face ID hoặc mật mã và thử lại.")
             }
             .onChange(of: scope) { _, _ in endSelection() }
+            .onChange(of: store.labels) { _, labels in
+                if case .label(let id) = scope, !labels.contains(where: { $0.id == id }) {
+                    scope = .all
+                }
+            }
         }
     }
 
-    // An exclusive gesture makes long-press select the card without opening it.
-    // Both normal text notes and checklists use this same card component.
+    // Separate tap & long-press modifiers let ScrollView drag gestures scroll smoothly.
     private func noteTile(_ note: MemoNote) -> some View {
-        ZStack(alignment: .topTrailing) {
-            NoteCardView(note: note, compact: !gridMode, showPin: !selecting,
-                         labelName: store.labels.first(where: { $0.id == note.labelID })?.name,
-                         selecting: selecting)
+        let isSelected = selectedIDs.contains(note.id)
+        return NoteCardView(
+            note: note,
+            compact: !gridMode,
+            showPin: !selecting,
+            labelName: store.labels.first(where: { $0.id == note.labelID })?.name,
+            selecting: selecting,
+            isSelected: isSelected
+        )
+        .contentShape(RoundedRectangle(cornerRadius: GCMDesign.cardRadius, style: .continuous))
+        .onTapGesture {
             if selecting {
-                Image(systemName: selectedIDs.contains(note.id) ? "checkmark.circle.fill" : "circle")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(selectedIDs.contains(note.id) ? Color.orange : Color.gray)
-                    .padding(9)
-                    .background(.white.opacity(0.92), in: Circle())
-                    .padding(6)
-                    .allowsHitTesting(false)
+                toggleSelection(note.id)
+            } else {
+                open(note)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: GCMDesign.cardRadius))
-        .gesture(
-            LongPressGesture(minimumDuration: 0.48)
-                .exclusively(before: TapGesture())
-                .onEnded { gesture in
-                    switch gesture {
-                    case .first(true):
-                        beginSelection(note.id)
-                    case .second:
-                        if selecting { toggleSelection(note.id) }
-                        else { open(note) }
-                    default: break
-                    }
-                }
-        )
+        .onLongPressGesture(minimumDuration: 0.45) {
+            beginSelection(note.id)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAddTraits(selecting && selectedIDs.contains(note.id) ? .isSelected : [])
-        .accessibilityValue(selecting ? (selectedIDs.contains(note.id) ? "Đã chọn" : "Chưa chọn") : "")
+        .accessibilityAddTraits(selecting && isSelected ? .isSelected : [])
+        .accessibilityValue(selecting ? (isSelected ? "Đã chọn" : "Chưa chọn") : "")
         .accessibilityHint(selecting ? "Chạm để chọn hoặc bỏ chọn" : "Chạm để mở; nhấn giữ để chọn nhiều ghi chú")
         .accessibilityAction(named: Text("Chọn ghi chú")) { beginSelection(note.id) }
     }
@@ -200,34 +203,44 @@ struct NotesHomeView: View {
     private var topBar: some View {
         VStack(spacing: 0) {
             if selecting {
-                HStack(spacing: 10) {
-                    GCMIconAction(symbol: "xmark.circle.fill", label: "Thoát chọn nhiều") {
-                        endSelection()
+                HStack(spacing: 8) {
+                    Button(allVisibleSelected ? "Bỏ hết" : "Chọn tất cả") {
+                        if allVisibleSelected {
+                            selectedIDs.removeAll()
+                        } else {
+                            selectedIDs = Set(visible.map(\.id))
+                        }
                     }
+                    .font(.system(size: 14 * min(factor, 1.25), weight: .semibold))
+                    .foregroundStyle(GCMDesign.accent)
+                    .frame(minHeight: 44)
+
+                    Spacer(minLength: 8)
+
                     Text("Đã chọn \(selectedIDs.count)")
-                        .font(GCMDesign.sectionTitle(factor))
-                    Spacer()
+                        .font(GCMDesign.sectionTitle(min(factor, 1.25)))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
                     Button("Xong") { endSelection() }
-                        .font(.system(size: 15 * factor, weight: .semibold))
-                        .frame(minHeight: 44)
+                        .font(.system(size: 15 * min(factor, 1.25), weight: .semibold))
+                        .foregroundStyle(GCMDesign.accent)
+                        .frame(minWidth: 52, minHeight: 44, alignment: .trailing)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 5)
-
-                selectionActions
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 11)
-                Divider()
+                .padding(.bottom, 6)
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "note.text")
-                        .font(.system(size: 23, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(GCMDesign.accent)
                     Text("Ghi Chú Màu")
-                        .font(GCMDesign.title(factor))
-                        .lineLimit(2).minimumScaleFactor(0.85)
-                    Spacer(minLength: 3)
+                        .font(GCMDesign.title(min(factor, 1.3)))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
                     GCMIconAction(symbol: gridMode ? "list.bullet" : "square.grid.2x2",
                                   label: gridMode ? "Xem dạng danh sách" : "Xem dạng lưới") {
                         gridMode.toggle()
@@ -235,82 +248,114 @@ struct NotesHomeView: View {
                     if !visible.isEmpty {
                         GCMIconAction(symbol: "checkmark.circle", label: "Chọn nhiều ghi chú") {
                             dismissKeyboard()
+                            utilityPopup = nil
                             selecting = true
                         }
                     }
                     GCMIconAction(symbol: "ellipsis.circle", label: "Menu ghi chú") {
                         dismissKeyboard()
-                        utilityPopup = .more
+                        utilityPopup = utilityPopup == .more ? nil : .more
                     }
                     .homePopupAnchor(.more)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
             }
         }
         .buttonStyle(QuietTapStyle())
     }
 
-    // All shortcuts use non-dimming buttons. Their submenus share the small
-    // in-place pop-up rather than native Menu/confirmationDialog overlays.
-    private var selectionActions: some View {
-        HStack(spacing: 0) {
+    // Floating frosted capsule bar at the bottom for multi-select actions.
+    // Replaces both the old opaque bottom slab and the duplicated top icon bar.
+    private var selectionBottomBar: some View {
+        HStack(spacing: 4) {
             if scope == .trash {
-                selectionButton("arrow.uturn.backward", label: "Khôi phục", anchor: .restore) {
+                selectionButton("arrow.uturn.backward", title: "Khôi phục", anchor: .restore) {
                     executeBulkAction(.restore)
                 }
-                selectionButton("trash.slash", label: "Xóa vĩnh viễn", anchor: .erase,
-                                destructive: true) {
+                selectionButton("trash.slash", title: "Xóa hẳn", anchor: .erase, destructive: true) {
                     presentBulkPopup(.confirmErase, from: .erase)
                 }
             } else {
-                selectionButton("pin.fill", label: "Ghim hoặc bỏ ghim", anchor: .pin) {
+                selectionButton("pin.fill", title: "Ghim", anchor: .pin) {
                     presentBulkPopup(.pin, from: .pin)
                 }
-                selectionButton("lock.fill", label: "Khóa hoặc bỏ khóa", anchor: .lock) {
+                selectionButton("lock.fill", title: "Khóa", anchor: .lock) {
                     presentBulkPopup(.lock, from: .lock)
                 }
-                selectionButton("tag.fill", label: "Gắn nhãn", anchor: .label) {
+                selectionButton("tag.fill", title: "Nhãn", anchor: .label) {
                     presentBulkPopup(.labels, from: .label)
                 }
-                selectionButton(scope == .archived ? "tray.and.arrow.up" : "archivebox",
-                                label: scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ", anchor: .archive) {
+                selectionButton(
+                    scope == .archived ? "tray.and.arrow.up" : "archivebox",
+                    title: scope == .archived ? "Bỏ lưu" : "Lưu trữ",
+                    anchor: .archive
+                ) {
                     executeBulkAction(.archive(scope != .archived))
                 }
-                selectionButton("trash", label: "Chuyển vào thùng rác", anchor: .trash,
-                                destructive: true) {
+                selectionButton("trash", title: "Xóa", anchor: .trash, destructive: true) {
                     presentBulkPopup(.confirmTrash, from: .trash)
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
+        }
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .buttonStyle(QuietTapStyle())
+    }
+
+    private func selectionButton(_ symbol: String, title: String, anchor: HomePopupAnchor,
+                                 destructive: Bool = false,
+                                 action: @escaping () -> Void) -> some View {
+        GCMSelectionAction(symbol: symbol, title: title,
+                           destructive: destructive,
+                           isEnabled: !selectedIDs.isEmpty, action: action)
+            .homePopupAnchor(anchor)
     }
 
     private func utilityPopupCard(_ kind: UtilityPopup) -> some View {
-        NotesPopupPanel(title: kind == .create ? "Tạo mới" : (kind == .more ? "Mục ghi chú" : "Sắp xếp"), width: 283,
-                        onClose: { utilityPopup = nil }) {
+        let width: CGFloat = kind == .more ? 236 : 216
+        return NotesPopupPanel(width: width) {
             if kind == .create {
-                popupRow("Ghi chú mới", icon: "square.and.pencil") { utilityPopup = nil; create(.text) }
-                popupRow("Việc cần làm", icon: "checklist") { utilityPopup = nil; create(.checklist) }
+                GCMPopupRow(title: "Ghi chú mới", symbol: "square.and.pencil") {
+                    utilityPopup = nil
+                    create(.text)
+                }
+                GCMPopupRow(title: "Việc cần làm", symbol: "checklist", showDivider: false) {
+                    utilityPopup = nil
+                    create(.checklist)
+                }
             } else if kind == .more {
-                popupRow("Thêm nhãn", icon: "tag") {
+                GCMPopupRow(title: "Thêm nhãn mới", symbol: "tag") {
                     utilityPopup = nil
                     showNewLabel = true
                 }
-                popupRow("Đã ghim", icon: "pin") { setScopeFromUtility(.pinned) }
-                popupRow("Lưu trữ", icon: "archivebox") { setScopeFromUtility(.archived) }
-                popupRow("Thùng rác", icon: "trash") { setScopeFromUtility(.trash) }
+                GCMPopupRow(title: "Đã ghim", symbol: "pin", selected: scope == .pinned) {
+                    setScopeFromUtility(.pinned)
+                }
+                GCMPopupRow(title: "Lưu trữ", symbol: "archivebox", selected: scope == .archived) {
+                    setScopeFromUtility(.archived)
+                }
+                GCMPopupRow(title: "Thùng rác", symbol: "trash", selected: scope == .trash, showDivider: false) {
+                    setScopeFromUtility(.trash)
+                }
             } else {
-                popupRow("Mới chỉnh sửa", icon: sortOrder == "modified" ? "checkmark.circle.fill" : "clock") {
+                GCMPopupRow(title: "Mới chỉnh sửa", symbol: "clock", selected: sortOrder == "modified") {
                     sortOrder = "modified"
                     utilityPopup = nil
                 }
-                popupRow("Mới tạo", icon: sortOrder == "created" ? "checkmark.circle.fill" : "calendar") {
+                GCMPopupRow(title: "Mới tạo", symbol: "calendar", selected: sortOrder == "created") {
                     sortOrder = "created"
                     utilityPopup = nil
                 }
-                popupRow("Tên A–Z", icon: sortOrder == "title" ? "checkmark.circle.fill" : "textformat.abc") {
+                GCMPopupRow(title: "Tên A–Z", symbol: "textformat.abc", selected: sortOrder == "title", showDivider: false) {
                     sortOrder = "title"
                     utilityPopup = nil
                 }
@@ -324,132 +369,75 @@ struct NotesHomeView: View {
         scope = newScope
     }
 
-    private func selectionButton(_ symbol: String, label: String, anchor: HomePopupAnchor,
-                                 destructive: Bool = false,
-                                 action: @escaping () -> Void) -> some View {
-        GCMSelectionAction(symbol: symbol, label: label,
-                           destructive: destructive,
-                           isEnabled: !selectedIDs.isEmpty, action: action)
-            .homePopupAnchor(anchor)
-    }
-
-    // The floating circular button is OUTSIDE and ABOVE the footer bar.
-    // The footer itself contains only the selection count and "Bỏ chọn".
-    private var selectionBottomControls: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button { presentBulkPopup(.main, from: .floating) } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 23, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 53, height: 53)
-                        .background(GCMDesign.accent, in: Circle())
-                        .contentShape(Circle())
-                        .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
-                }
-                .homePopupAnchor(.floating)
-                .buttonStyle(QuietTapStyle())
-                .accessibilityLabel("Thao tác")
-                .accessibilityHint("Mở menu thao tác với ghi chú được chọn")
-                .disabled(selectedIDs.isEmpty)
-            }
-            .padding(.trailing, 24)
-            .padding(.bottom, 8)
-
-            HStack(spacing: 12) {
-                Text("\(selectedIDs.count) đã chọn")
-                    .font(.system(size: 14 * factor, weight: .semibold))
-                    .foregroundStyle(.primary)
-                Spacer()
-                Button("Bỏ chọn") { endSelection() }
-                    .font(.system(size: 14 * factor, weight: .semibold))
-                    .foregroundStyle(.orange)
-                    .frame(minWidth: 76, minHeight: 44)
-                    .contentShape(Rectangle())
-                    .buttonStyle(QuietTapStyle())
-                    .accessibilityLabel("Bỏ chọn tất cả và thoát")
-            }
-            .padding(.horizontal, 20)
-            .frame(minHeight: 50)
-            .background(GCMDesign.canvas)
-            .overlay(alignment: .top) { GCMDesign.hairline.frame(height: 1) }
-        }
-    }
-
     private func presentBulkPopup(_ page: BulkPopupPage, from anchor: HomePopupAnchor) {
         guard selecting, !selectedIDs.isEmpty else { return }
         dismissKeyboard()
+        if showBulkPopup && bulkPopupPage == page && activeBulkAnchor == anchor {
+            showBulkPopup = false
+            return
+        }
         activeBulkAnchor = anchor
         bulkPopupPage = page
         showBulkPopup = true
     }
 
-    // Both top icon actions and the floating button use the very same popup.
-    // Height is intrinsic for short menus; only long label lists scroll.
+    private var bulkPopupWidth: CGFloat {
+        switch bulkPopupPage {
+        case .pin, .lock: return 212
+        case .labels: return 238
+        case .confirmTrash, .confirmErase: return 256
+        }
+    }
+
+    private var bulkPopupHeaderTitle: String? {
+        switch bulkPopupPage {
+        case .labels: return "Chọn nhãn"
+        case .confirmTrash: return "Chuyển vào thùng rác?"
+        case .confirmErase: return "Xóa vĩnh viễn?"
+        case .pin, .lock: return nil
+        }
+    }
+
     private var bulkPopupCard: some View {
-        NotesPopupPanel(
-            title: bulkPopupTitle,
-            width: 283,
-            onBack: bulkPopupPage == .main ? nil : { bulkPopupPage = .main },
-            onClose: { showBulkPopup = false }
-        ) {
-            if bulkPopupNeedsScroll {
+        NotesPopupPanel(title: bulkPopupHeaderTitle, width: bulkPopupWidth) {
+            if bulkPopupPage == .labels && store.labels.count > 5 {
                 ScrollView {
                     VStack(spacing: 0) { bulkPopupRows }
                 }
-                .frame(height: min(CGFloat(store.labels.count + 1) * 50, 260))
+                .frame(height: 250)
             } else {
                 VStack(spacing: 0) { bulkPopupRows }
             }
         }
     }
 
-    private var bulkPopupTitle: String {
-        switch bulkPopupPage {
-        case .main: return "Thao tác (\(selectedIDs.count))"
-        case .pin: return "Ghim ghi chú"
-        case .lock: return "Khóa ghi chú"
-        case .labels: return "Chọn nhãn"
-        case .confirmTrash: return "Chuyển vào thùng rác?"
-        case .confirmErase: return "Xóa vĩnh viễn?"
-        }
-    }
-
     @ViewBuilder private var bulkPopupRows: some View {
         switch bulkPopupPage {
-        case .main:
-            if scope == .trash {
-                popupRow("Khôi phục", icon: "arrow.uturn.backward") {
-                    executeBulkAction(.restore)
-                }
-                popupRow("Xóa vĩnh viễn", icon: "trash.slash", destructive: true) {
-                    bulkPopupPage = .confirmErase
-                }
-            } else {
-                popupRow("Ghim / bỏ ghim", icon: "pin.fill") { bulkPopupPage = .pin }
-                popupRow("Khóa / bỏ khóa", icon: "lock.fill") { bulkPopupPage = .lock }
-                popupRow("Gắn nhãn", icon: "tag.fill") { bulkPopupPage = .labels }
-                popupRow(scope == .archived ? "Bỏ lưu trữ" : "Lưu trữ",
-                         icon: scope == .archived ? "tray.and.arrow.up" : "archivebox") {
-                    executeBulkAction(.archive(scope != .archived))
-                }
-                popupRow("Chuyển vào thùng rác", icon: "trash", destructive: true) {
-                    bulkPopupPage = .confirmTrash
-                }
-            }
         case .pin:
-            popupRow("Ghim lên đầu", icon: "pin.fill") { executeBulkAction(.pin(true)) }
-            popupRow("Bỏ ghim", icon: "pin.slash") { executeBulkAction(.pin(false)) }
+            GCMPopupRow(title: "Ghim lên đầu", symbol: "pin.fill") {
+                executeBulkAction(.pin(true))
+            }
+            GCMPopupRow(title: "Bỏ ghim", symbol: "pin.slash", showDivider: false) {
+                executeBulkAction(.pin(false))
+            }
         case .lock:
-            popupRow("Khóa ghi chú", icon: "lock.fill") { executeBulkAction(.lock(true)) }
-            popupRow("Bỏ khóa", icon: "lock.open") { executeBulkAction(.lock(false)) }
+            GCMPopupRow(title: "Khóa ghi chú", symbol: "lock.fill") {
+                executeBulkAction(.lock(true))
+            }
+            GCMPopupRow(title: "Bỏ khóa", symbol: "lock.open", showDivider: false) {
+                executeBulkAction(.lock(false))
+            }
         case .labels:
-            popupRow("Không có nhãn", icon: "tag.slash") {
+            GCMPopupRow(title: "Không có nhãn", symbol: "tag.slash", showDivider: !store.labels.isEmpty) {
                 executeBulkAction(.label(nil))
             }
-            ForEach(store.labels) { label in
-                popupRow(label.name, icon: "tag") {
+            ForEach(Array(store.labels.enumerated()), id: \.element.id) { index, label in
+                GCMPopupRow(
+                    title: label.name,
+                    symbol: "tag",
+                    swatch: label.color.background,
+                    showDivider: index < store.labels.count - 1
+                ) {
                     executeBulkAction(.label(label.id))
                 }
             }
@@ -457,101 +445,127 @@ struct NotesHomeView: View {
             Text("Ghi chú đã xóa có thể khôi phục từ Thùng rác.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 10)
-            popupRow("Chuyển \(selectedIDs.count) ghi chú vào thùng rác",
-                     icon: "trash", destructive: true) {
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+            GCMDesign.hairline.frame(height: 0.5)
+            GCMPopupRow(title: "Xóa \(selectedIDs.count) ghi chú", symbol: "trash", destructive: true) {
                 executeBulkAction(.trash)
             }
-            popupRow("Hủy", icon: "xmark") { bulkPopupPage = .main }
+            GCMPopupRow(title: "Hủy", symbol: "xmark", showDivider: false) {
+                showBulkPopup = false
+            }
         case .confirmErase:
             Text("Thao tác này không thể hoàn tác.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 10)
-            popupRow("Xóa vĩnh viễn \(selectedIDs.count) ghi chú",
-                     icon: "trash.slash", destructive: true) {
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+            GCMDesign.hairline.frame(height: 0.5)
+            GCMPopupRow(title: "Xóa vĩnh viễn \(selectedIDs.count) mục", symbol: "trash.slash", destructive: true) {
                 executeBulkAction(.erase)
             }
-            popupRow("Hủy", icon: "xmark") { bulkPopupPage = .main }
+            GCMPopupRow(title: "Hủy", symbol: "xmark", showDivider: false) {
+                showBulkPopup = false
+            }
         }
     }
 
-    private func popupRow(_ title: String, icon: String,
-                          destructive: Bool = false,
-                          action: @escaping () -> Void) -> some View {
-        GCMPopupRow(title: title, symbol: icon,
-                    destructive: destructive, action: action)
+    private func estimatedUtilityHeight(_ kind: UtilityPopup) -> CGFloat {
+        switch kind {
+        case .create: return 94
+        case .sort: return 140
+        case .more: return 186
+        }
     }
 
+    private var estimatedBulkHeight: CGFloat {
+        switch bulkPopupPage {
+        case .pin, .lock: return 94
+        case .labels: return 40 + min(CGFloat(store.labels.count + 1) * 46, 250)
+        case .confirmTrash, .confirmErase: return 174
+        }
+    }
 
+    @ViewBuilder
     private var utilityPopupOverlay: some View {
-        GeometryReader { geometry in
-            if let utilityPopup, !selecting {
+        if let utilityPopup, !selecting {
+            GeometryReader { geometry in
+                let fallback = CGSize(width: utilityPopup == .more ? 236 : 216,
+                                      height: estimatedUtilityHeight(utilityPopup))
+                let effectiveSize = utilityPopupSize.height > 10 ? utilityPopupSize : fallback
                 ZStack {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { self.utilityPopup = nil }
                     utilityPopupCard(utilityPopup)
+                        .background(
+                            GeometryReader { cardProxy in
+                                Color.clear.preference(key: PopupSizeKey.self, value: cardProxy.size)
+                            }
+                        )
                         .position(popupPosition(
-                            size: CGSize(width: 283, height: utilityPopup == .create ? 146 : (utilityPopup == .more ? 246 : 196)),
+                            size: effectiveSize,
                             anchor: popupAnchors[utilityPopup == .create ? .create : (utilityPopup == .more ? .more : .sort)],
                             in: geometry,
                             preferAbove: utilityPopup == .create
                         ))
                 }
+                .onPreferenceChange(PopupSizeKey.self) { newSize in
+                    if newSize != .zero && newSize != utilityPopupSize {
+                        utilityPopupSize = newSize
+                    }
+                }
+                .onChange(of: utilityPopup) { _, _ in utilityPopupSize = .zero }
+                .onDisappear { utilityPopupSize = .zero }
                 .transaction { $0.disablesAnimations = true }
             }
         }
     }
 
+    @ViewBuilder
     private var bulkPopupOverlay: some View {
-        GeometryReader { geometry in
-            if selecting && showBulkPopup {
+        if selecting && showBulkPopup {
+            GeometryReader { geometry in
+                let fallback = CGSize(width: bulkPopupWidth, height: estimatedBulkHeight)
+                let effectiveSize = bulkPopupSize.height > 10 ? bulkPopupSize : fallback
                 ZStack {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { showBulkPopup = false }
                     bulkPopupCard
+                        .background(
+                            GeometryReader { cardProxy in
+                                Color.clear.preference(key: PopupSizeKey.self, value: cardProxy.size)
+                            }
+                        )
                         .position(popupPosition(
-                            size: CGSize(width: 283, height: bulkPopupHeight),
+                            size: effectiveSize,
                             anchor: popupAnchors[activeBulkAnchor],
                             in: geometry,
-                            preferAbove: activeBulkAnchor == .floating
+                            preferAbove: true
                         ))
                 }
+                .onPreferenceChange(PopupSizeKey.self) { newSize in
+                    if newSize != .zero && newSize != bulkPopupSize {
+                        bulkPopupSize = newSize
+                    }
+                }
+                .onChange(of: bulkPopupPage) { _, _ in bulkPopupSize = .zero }
+                .onDisappear { bulkPopupSize = .zero }
                 .transaction { $0.disablesAnimations = true }
             }
         }
     }
 
-    private var bulkPopupNeedsScroll: Bool {
-        bulkPopupPage == .labels && store.labels.count > 5
-    }
-
-    private var bulkPopupHeight: CGFloat {
-        let header: CGFloat = 46
-        switch bulkPopupPage {
-        case .main:
-            return header + (scope == .trash ? 2 : 5) * 50
-        case .pin, .lock:
-            return header + 2 * 50
-        case .labels:
-            return header + min(CGFloat(store.labels.count + 1) * 50, 260)
-        case .confirmTrash, .confirmErase:
-            return header + 54 + 2 * 50
-        }
-    }
-
     // Anchors and container are measured in the same global coordinate space.
-    // This also works for the floating button inside safeAreaInset.
     private func popupPosition(size: CGSize, anchor: CGRect?, in proxy: GeometryProxy,
                                preferAbove: Bool) -> CGPoint {
         let overlay = proxy.frame(in: .global)
         let fallback = CGRect(x: overlay.midX, y: overlay.midY, width: 0, height: 0)
         let target = anchor ?? fallback
-        let gap: CGFloat = 9
+        let gap: CGFloat = 10
         let margin: CGFloat = 12
         let width = size.width
         let height = size.height
@@ -582,33 +596,26 @@ struct NotesHomeView: View {
 
     private var listOptions: some View {
         HStack(spacing: 10) {
-            Text(selecting ? "Đã chọn \(selectedIDs.count) / \(visible.count)" : "\(visible.count) ghi chú")
-                .font(.system(size: 13 * factor, weight: .semibold))
+            Text(selecting ? "Chạm vào thẻ để chọn hoặc bỏ chọn" : "\(visible.count) ghi chú")
+                .font(.system(size: 13 * min(factor, 1.3), weight: .semibold))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
             Spacer()
-            if selecting {
-                if selectedIDs.count == visible.count {
-                    Text("Đã chọn tất cả")
-                        .font(.system(size: 13 * factor))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Button("Chọn tất cả") { selectedIDs = Set(visible.map(\.id)) }
-                        .font(.system(size: 13 * factor))
-                        .frame(minHeight: 44)
-                }
-            } else {
+            if !selecting {
                 Button {
                     dismissKeyboard()
-                    utilityPopup = .sort
+                    utilityPopup = utilityPopup == .sort ? nil : .sort
                 } label: {
                     Label("Sắp xếp", systemImage: "arrow.up.arrow.down")
-                        .font(.system(size: 13 * factor, weight: .medium))
+                        .font(.system(size: 13 * min(factor, 1.3), weight: .medium))
+                        .foregroundStyle(GCMDesign.accent)
+                        .frame(minHeight: 40)
                 }
                 .homePopupAnchor(.sort)
                 .accessibilityLabel("Sắp xếp ghi chú")
-                .frame(minHeight: 44)
             }
         }
+        .frame(minHeight: 40)
         .padding(.horizontal, GCMDesign.pageInset)
         .padding(.top, 2)
         .padding(.bottom, 2)
@@ -617,10 +624,11 @@ struct NotesHomeView: View {
 
     private var searchField: some View {
         HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
             TextField("Tìm ghi chú...", text: $query)
                 .accessibilityLabel("Tìm ghi chú, hỗ trợ tiếng Việt không dấu")
-                .font(.system(size: 16 * factor))
+                .font(.system(size: 15.5 * min(factor, 1.3)))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -630,15 +638,15 @@ struct NotesHomeView: View {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Xóa nội dung tìm kiếm")
             }
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: 48)
-        .background(GCMDesign.surface, in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius))
+        .frame(minHeight: 44)
+        .background(GCMDesign.surface, in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius, style: .continuous))
         .padding(.horizontal, 15)
         .padding(.bottom, 8)
         .buttonStyle(QuietTapStyle())
@@ -657,13 +665,14 @@ struct NotesHomeView: View {
                 Button { dismissKeyboard(); showNewLabel = true } label: {
                     Image(systemName: "plus.circle")
                         .font(.title3)
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(GCMDesign.accent)
+                        .frame(width: 40, height: 40)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Thêm nhãn mới")
             }
             .padding(.leading, 15)
-            .padding(.trailing, 26)
+            .padding(.trailing, 20)
             .padding(.bottom, 8)
         }
         .buttonStyle(QuietTapStyle())
@@ -679,23 +688,24 @@ struct NotesHomeView: View {
         }
     }
 
-    private var createButtons: some View {
+    private var createButton: some View {
         Button {
-                dismissKeyboard()
-                utilityPopup = .create
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
-                    .background(GCMDesign.accent, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(QuietTapStyle())
-            .homePopupAnchor(.create)
-            .accessibilityLabel("Tạo mới")
-            .accessibilityHint("Chọn ghi chú hoặc việc cần làm")
-        .padding(.vertical, 6)
+            dismissKeyboard()
+            utilityPopup = utilityPopup == .create ? nil : .create
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 25, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+                .background(GCMDesign.accent, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                .contentShape(Circle())
+        }
+        .buttonStyle(QuietTapStyle())
+        .homePopupAnchor(.create)
+        .accessibilityLabel("Tạo mới")
+        .accessibilityHint("Chọn ghi chú hoặc việc cần làm")
+        .padding(.bottom, 14)
     }
 
     private func create(_ kind: NoteKind) {
@@ -709,6 +719,7 @@ struct NotesHomeView: View {
 
     private func open(_ note: MemoNote) {
         dismissKeyboard()
+        utilityPopup = nil
         withAccess(for: note) { openedNote = note }
     }
 
@@ -723,8 +734,6 @@ struct NotesHomeView: View {
     private func toggleSelection(_ id: UUID) {
         if selectedIDs.contains(id) {
             selectedIDs.remove(id)
-            // Tapping the last checked note again leaves multi-select mode.
-            // Works the same way for regular notes and checklists.
             if selectedIDs.isEmpty { endSelection() }
         } else {
             selectedIDs.insert(id)
@@ -736,12 +745,11 @@ struct NotesHomeView: View {
         selectedIDs.removeAll()
         selecting = false
         showBulkPopup = false
-        bulkPopupPage = .main
+        bulkPopupPage = .pin
         utilityPopup = nil
     }
 
-    // Perform a real data operation, then exit selection. Showing/dismissing
-    // the pop-up itself never changes the note data or modified timestamps.
+    // Perform a real data operation, then exit selection.
     private func executeBulkAction(_ operation: BulkOperation) {
         let ids = selectedIDs
         guard !ids.isEmpty else { return }
@@ -774,22 +782,12 @@ struct NotesHomeView: View {
             if success { perform() } else { showAuthError = true }
         }
     }
-
-    private func performForSelection(_ action: @escaping (Set<UUID>) -> Void) {
-        let ids = selectedIDs
-        guard !ids.isEmpty else { return }
-        withAccessForSelected {
-            action(ids)
-            endSelection()
-        }
-    }
 }
 
-
-// MARK: - Non-dimming, instantaneous batch action popup
+// MARK: - Non-dimming, sleek frosted popups
 
 private enum BulkPopupPage: Equatable {
-    case main, pin, lock, labels, confirmTrash, confirmErase
+    case pin, lock, labels, confirmTrash, confirmErase
 }
 
 private enum BulkOperation {
@@ -800,8 +798,6 @@ private enum BulkOperation {
     case trash, restore, erase
 }
 
-// Suppress iOS's default pressed-state tint/darkening for the batch controls.
-// This style also does not introduce any implicit animations.
 private struct QuietTapStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -812,10 +808,8 @@ private enum UtilityPopup: Equatable {
     case more, sort, create
 }
 
-// A distinct preference entry per button prevents the last rendered button from
-// overriding the frame used by Ghim, Khóa, Nhãn, and Xóa.
 private enum HomePopupAnchor: Hashable {
-    case more, sort, create, floating, pin, lock, label, archive, trash, restore, erase
+    case more, sort, create, pin, lock, label, archive, trash, restore, erase
 }
 
 private struct HomePopupAnchorKey: PreferenceKey {
@@ -824,6 +818,15 @@ private struct HomePopupAnchorKey: PreferenceKey {
     static func reduce(value: inout [HomePopupAnchor: CGRect],
                        nextValue: () -> [HomePopupAnchor: CGRect]) {
         value.merge(nextValue(), uniquingKeysWith: { _, newer in newer })
+    }
+}
+
+private struct PopupSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        let next = nextValue()
+        if next != .zero { value = next }
     }
 }
 
@@ -840,60 +843,42 @@ private extension View {
     }
 }
 
-// One visual system for every custom menu: same header, rows, corners and
-// shadows. It never reserves more vertical space than its contents need.
+// Lightweight frosted-glass popover menu: no dark backdrop, no bulky close bar.
 private struct NotesPopupPanel<Content: View>: View {
-    let title: String
+    let title: String?
     let width: CGFloat
-    let onBack: (() -> Void)?
-    let onClose: () -> Void
     let content: Content
 
-    init(title: String, width: CGFloat, onBack: (() -> Void)? = nil,
-         onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, width: CGFloat, @ViewBuilder content: () -> Content) {
         self.title = title
         self.width = width
-        self.onBack = onBack
-        self.onClose = onClose
         self.content = content()
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 9) {
-                if let onBack {
-                    Button(action: onBack) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(QuietTapStyle())
-                }
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
+            if let title {
+                HStack {
+                    Text(title)
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(QuietTapStyle())
-                .accessibilityLabel("Đóng popup")
+                .padding(.horizontal, 14)
+                .frame(height: 38)
+                GCMDesign.hairline.frame(height: 0.5)
             }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 6)
-            .frame(height: 46)
-            Divider()
             content
         }
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
-        .background(GCMDesign.surface,
+        .background(.regularMaterial,
                     in: RoundedRectangle(cornerRadius: GCMDesign.panelRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: GCMDesign.panelRadius, style: .continuous)
-            .strokeBorder(GCMDesign.hairline))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .overlay(
+            RoundedRectangle(cornerRadius: GCMDesign.panelRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
+        )
+        .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
     }
 }

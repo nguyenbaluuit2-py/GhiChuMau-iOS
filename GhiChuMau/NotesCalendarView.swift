@@ -23,6 +23,20 @@ struct NotesCalendarView: View {
         return leading + dates
     }
 
+    // Precompute day numbers that have notes/reminders in the visible month (avoids O(31 * N) scan).
+    private var noteDaysInDisplayedMonth: Set<Int> {
+        let monthComponents = calendar.dateComponents([.year, .month], from: displayMonth)
+        var days = Set<Int>()
+        for note in store.notes where note.deletedAt == nil && !note.isArchived {
+            let date = note.reminderAt ?? note.createdAt
+            let comps = calendar.dateComponents([.year, .month, .day], from: date)
+            if comps.year == monthComponents.year && comps.month == monthComponents.month, let day = comps.day {
+                days.insert(day)
+            }
+        }
+        return days
+    }
+
     private var selectedNotes: [MemoNote] {
         store.notes.filter { note in
             guard note.deletedAt == nil && !note.isArchived else { return false }
@@ -34,6 +48,7 @@ struct NotesCalendarView: View {
 
     var body: some View {
         NavigationStack {
+            let activeDays = noteDaysInDisplayedMonth
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
@@ -41,8 +56,8 @@ struct NotesCalendarView: View {
                             changeMonth(-1)
                         }
                         Spacer()
-                        Text(displayMonth.formatted(.dateTime.month(.wide).year()).capitalized)
-                            .font(GCMDesign.sectionTitle(factor))
+                        Text(NoteDateText.monthYear(displayMonth))
+                            .font(GCMDesign.sectionTitle(min(factor, 1.3)))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                         Spacer()
@@ -52,48 +67,55 @@ struct NotesCalendarView: View {
                     }
                     .padding(.horizontal, 4)
 
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 9) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 8) {
                         ForEach(weekDays, id: \.self) { day in
-                            Text(day).font(.system(size: 12 * factor, weight: .bold)).foregroundStyle(.secondary)
+                            Text(day)
+                                .font(.system(size: 12 * min(factor, 1.25), weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .foregroundStyle(.secondary)
                         }
                         ForEach(monthDays.indices, id: \.self) { index in
                             if let date = monthDays[index] {
-                                dayButton(date)
+                                dayButton(date, hasNote: activeDays.contains(calendar.component(.day, from: date)))
                             } else {
-                                Color.clear.frame(height: 48)
+                                Color.clear.frame(height: 46)
                             }
                         }
                     }
                     .padding(14)
                     .background(GCMDesign.surface,
-                                in: RoundedRectangle(cornerRadius: GCMDesign.cardRadius))
+                                in: RoundedRectangle(cornerRadius: GCMDesign.cardRadius, style: .continuous))
 
                     HStack(spacing: 7) {
                         Circle()
                             .fill(.orange)
                             .frame(width: 6, height: 6)
                         Text("Dấu chấm: ngày có ghi chú hoặc nhắc nhở")
-                            .font(.system(size: 12 * factor))
+                            .font(.system(size: 12 * min(factor, 1.25)))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.leading, 5)
 
                     HStack {
-                        Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month()))
-                            .font(GCMDesign.sectionTitle(factor))
+                        Text(NoteDateText.fullDay(selectedDate))
+                            .font(GCMDesign.sectionTitle(min(factor, 1.3)))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                         Spacer()
                         Button("Hôm nay") {
                             selectedDate = Date()
                             displayMonth = Date()
                         }
+                        .font(.system(size: 14 * min(factor, 1.25), weight: .semibold))
                         .frame(minHeight: 44)
                     }
-                    .padding(.top, 10)
+                    .padding(.top, 6)
 
                     if selectedNotes.isEmpty {
                         GCMEmptyMessage(symbol: "calendar.badge.exclamationmark",
                                         title: "Không có ghi chú trong ngày này",
-                                        detail: "Chọn ngày khác để xem ghi chú hoặc lời nhắc.")
+                                        detail: "Chọn ngày khác hoặc nhấn dấu + để thêm ghi chú.")
                     } else {
                         LazyVStack(spacing: 10) {
                             ForEach(selectedNotes) { note in
@@ -111,8 +133,19 @@ struct NotesCalendarView: View {
             .background(GCMDesign.canvas)
             .tint(GCMDesign.accent)
             .navigationTitle("Lịch ghi chú")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        createNoteForSelectedDate()
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 21, weight: .semibold))
+                    }
+                    .accessibilityLabel("Thêm ghi chú cho ngày đang chọn")
+                }
+            }
             .sheet(item: $openedNote) { note in
-                NoteEditorView(note: note)
+                NoteEditorView(note: note, isNew: store.find(note.id) == nil)
                     .environmentObject(store)
             }
             .alert("Không thể mở khóa", isPresented: $showAuthError) {
@@ -123,31 +156,37 @@ struct NotesCalendarView: View {
         }
     }
 
-    private func dayButton(_ date: Date) -> some View {
+    private func dayButton(_ date: Date, hasNote: Bool) -> some View {
         let selected = calendar.isDate(date, inSameDayAs: selectedDate)
         let today = calendar.isDateInToday(date)
-        let hasNote = store.notes.contains { note in
-            note.deletedAt == nil && !note.isArchived &&
-            calendar.isDate(note.reminderAt ?? note.createdAt, inSameDayAs: date)
-        }
         return Button { selectedDate = date } label: {
             VStack(spacing: 3) {
                 Text("\(calendar.component(.day, from: date))")
-                    .font(.system(size: 14 * factor, weight: selected || today ? .bold : .regular))
+                    .font(.system(size: 14 * min(factor, 1.25), weight: selected || today ? .bold : .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundStyle(selected ? .white : .primary)
                 Circle()
                     .fill(hasNote ? (selected ? Color.white : Color.orange) : .clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(selected ? GCMDesign.accent : (today ? GCMDesign.accent.opacity(0.10) : .clear),
-                        in: RoundedRectangle(cornerRadius: 13))
+            .frame(height: 46)
+            .background(selected ? GCMDesign.accent : (today ? GCMDesign.accent.opacity(0.12) : .clear),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month().year()))
+        .accessibilityLabel(NoteDateText.fullDay(date))
         .accessibilityValue("\(hasNote ? "Có ghi chú hoặc nhắc nhở. " : "")\(selected ? "Đang chọn. " : "")\(today ? "Hôm nay." : "")")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func createNoteForSelectedDate() {
+        var reminder: Date? = nil
+        if !calendar.isDateInToday(selectedDate), selectedDate > Date() {
+            reminder = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: selectedDate) ?? selectedDate
+        }
+        openedNote = store.create(kind: .text, reminderAt: reminder)
     }
 
     private func open(_ note: MemoNote) {

@@ -15,7 +15,6 @@ struct SettingsView: View {
     @State private var showingStatus = false
     @State private var labelToDelete: MemoLabel?
     @State private var showingNewLabel = false
-    @State private var newLabelName = ""
 
     var body: some View {
         NavigationStack {
@@ -93,12 +92,12 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                         Text("Ghi chú tiếng Việt: Tôi yêu Hà Nội, Đà Nẵng và Huế.")
                             .font((NoteFontChoice(rawValue: noteFontChoice) ?? .system)
-                                .font(size: CGFloat(noteTextSize) * GCMDesign.textScale(uiTextScale)))
+                                .font(size: CGFloat(noteTextSize) * min(GCMDesign.textScale(uiTextScale), 1.35)))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(GCMDesign.pageInset)
                     .background(GCMDesign.subduedSurface,
-                                in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius))
+                                in: RoundedRectangle(cornerRadius: GCMDesign.fieldRadius, style: .continuous))
                     .padding(.vertical, 6)
 
                 } header: {
@@ -107,25 +106,30 @@ struct SettingsView: View {
                     Text("Cỡ chữ giao diện áp dụng cho các mục. Cỡ chữ nội dung và phông chữ áp dụng cho ghi chú, checklist và thẻ xem trước.")
                 }
 
-                Section("Quản lý nhãn") {
+                Section {
                     Button { showingNewLabel = true } label: {
                         Label("Thêm nhãn mới", systemImage: "plus.circle")
                     }
-                    .alert("Thêm nhãn mới", isPresented: $showingNewLabel) {
-                        TextField("Tên nhãn", text: $newLabelName)
-                        Button("Hủy", role: .cancel) { newLabelName = "" }
-                        Button("Thêm") {
-                            store.addLabel(newLabelName)
-                            newLabelName = ""
-                        }
-                    } message: {
-                        Text("Nhãn mới sẽ xuất hiện ở trang ghi chú.")
-                    }
                     ForEach(store.labels) { label in
-                        HStack {
-                            Circle().fill(label.color.background)
-                                .frame(width: 20, height: 20)
-                                .overlay(Circle().strokeBorder(.black.opacity(0.08)))
+                        HStack(spacing: 10) {
+                            Menu {
+                                ForEach(NoteColor.allCases) { option in
+                                    Button {
+                                        store.updateLabelColor(label, color: option)
+                                    } label: {
+                                        Label(option.title, systemImage: label.color == option ? "checkmark" : "circle.fill")
+                                    }
+                                }
+                            } label: {
+                                Circle()
+                                    .fill(label.color.background)
+                                    .frame(width: 24, height: 24)
+                                    .overlay(Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 1))
+                                    .frame(width: 36, height: 36)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Đổi màu nhãn \(label.name)")
+
                             Text(label.name)
                             Spacer()
                             Button(role: .destructive) {
@@ -138,6 +142,10 @@ struct SettingsView: View {
                             .accessibilityLabel("Xóa nhãn \(label.name)")
                         }
                     }
+                } header: {
+                    Text("Quản lý nhãn")
+                } footer: {
+                    Text("Chạm vào chấm màu bên trái để đổi màu cho nhãn.")
                 }
 
                 Section {
@@ -149,11 +157,16 @@ struct SettingsView: View {
                     Text("Ghi Chú Màu là ứng dụng độc lập, không liên kết với WeNote.")
                 }
             }
-            .font(.system(size: 16 * GCMDesign.textScale(uiTextScale)))
+            .font(.system(size: 16 * min(GCMDesign.textScale(uiTextScale), 1.3)))
             .tint(GCMDesign.accent)
             .scrollContentBackground(.hidden)
             .background(GCMDesign.canvas)
             .navigationTitle("Cài đặt")
+            .sheet(isPresented: $showingNewLabel) {
+                GCMNewLabelSheet { name, color in
+                    store.addLabel(name, color: color)
+                }
+            }
             .alert("Thông báo", isPresented: $showingStatus) {
                 Button("Đóng", role: .cancel) { }
             } message: { Text(statusMessage ?? "") }
